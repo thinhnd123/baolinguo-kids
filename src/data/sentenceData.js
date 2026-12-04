@@ -1,0 +1,76 @@
+export const INITIAL_SENTENCES = [
+  {
+    id: 'sent-1',
+    meaning: 'Xin chào, rất vui được gặp bạn!',
+    emoji: '👋',
+    category: 'Giao tiếp cơ bản',
+    tokens: [
+      { hanzi: '你好', pinyin: 'nǐ hǎo' },
+      { hanzi: '很高兴', pinyin: 'hěn gāoxìng' },
+      { hanzi: '认识', pinyin: 'rènshi' },
+      { hanzi: '你', pinyin: 'nǐ' },
+    ],
+  },
+  {
+    id: 'sent-2',
+    meaning: 'Hôm nay thời tiết rất đẹp.',
+    emoji: '🌤️',
+    category: 'Thiên nhiên',
+    tokens: [
+      { hanzi: '今天', pinyin: 'jīntiān' },
+      { hanzi: '天气', pinyin: 'tiānqì' },
+      { hanzi: '很', pinyin: 'hěn' },
+      { hanzi: '好', pinyin: 'hǎo' },
+    ],
+  },
+  {
+    id: 'sent-3',
+    meaning: 'Tôi thích ăn quả táo đỏ.',
+    emoji: '🍎',
+    category: 'Hoa quả',
+    tokens: [
+      { hanzi: '我', pinyin: 'wǒ' },
+      { hanzi: '喜欢', pinyin: 'xǐhuan' },
+      { hanzi: '吃', pinyin: 'chī' },
+      { hanzi: '红苹果', pinyin: 'hóng píngguǒ' },
+    ],
+  },
+  {
+    id: 'sent-4',
+    meaning: 'Con gấu trúc nhỏ đang ăn tre.',
+    emoji: '🐼',
+    category: 'Động vật',
+    tokens: [
+      { hanzi: '小熊猫', pinyin: 'xiǎo xióngmāo' },
+      { hanzi: '正在', pinyin: 'zhèngzài' },
+      { hanzi: '吃', pinyin: 'chī' },
+      { hanzi: '竹子', pinyin: 'zhúzi' },
+    ],
+  },
+  {
+    id: 'sent-5',
+    meaning: 'Buổi tối bạn có thích nhìn ngôi sao không?',
+    emoji: '⭐',
+    category: 'Nâng cao',
+    tokens: [
+      { hanzi: '晚上', pinyin: 'wǎnshang' },
+      { hanzi: '你', pinyin: 'nǐ' },
+      { hanzi: '喜欢', pinyin: 'xǐhuan' },
+      { hanzi: '看', pinyin: 'kàn' },
+      { hanzi: '星星', pinyin: 'xīngxing' },
+      { hanzi: '吗', pinyin: 'ma' },
+    ],
+  },
+  {
+    id: 'sent-6',
+    meaning: 'Trong cốc không có nước nóng.',
+    emoji: '🥤',
+    category: 'Nâng cao',
+    tokens: [
+      { hanzi: '水杯', pinyin: 'shuǐbēi' },
+      { hanzi: '里面', pinyin: 'lǐmiàn' },
+      { hanzi: '没有', pinyin: 'méiyǒu' },
+      { hanzi: '热水', pinyin: 'rèshuǐ' },
+    ],
+  },
+];

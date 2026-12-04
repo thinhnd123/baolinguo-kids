@@ -1,0 +1,12 @@
+Tôi đang phát triển ứng dụng học tiếng Trung cho trẻ em tên "BaoLinguo Kids" bằng ReactJS + TailwindCSS + lucide-react + canvas-confetti.
+Cấu trúc hiện tại gồm:
+- src/data/vocabData.js (mảng từ vựng: id, hanzi, pinyin, pinyinPlain, meaning, emoji, category)
+- src/utils/soundEffects.js (hàm speakChinese và playSfx)
+- src/App.jsx (3 chế độ: Nghe & Chọn, Gõ Pinyin / Nghĩa, Lật Ô Thi Đấu, kèm tab Kho từ)
+
+Yêu cầu lần này của tôi là: [CHỌN 1: Thêm mini-game mới tên "..." / Cải thiện chức năng "..."]
+Mô tả chi tiết luật chơi / hành vi mong muốn:
+- [Mô tả cách chơi, điểm số, âm thanh, gợi ý cho trẻ nhỏ...]
+- [Ràng buộc giao diện/màu sắc: giữ phong cách tươi sáng, thân thiện cho trẻ em, nút bấm rõ ràng]
+
+Hãy viết code đầy đủ cho các file cần thêm hoặc cập nhật, giữ nguyên tên các hàm/biến cũ đang hoạt động và giải thích ngắn gọn cách tích hợp vào project.
