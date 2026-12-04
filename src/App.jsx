@@ -14,6 +14,8 @@ import {
   AudioWaveform,
   Search,
   CheckSquare,
+  Ear,
+  FolderKanban,
 } from 'lucide-react';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { INITIAL_SENTENCES } from './data/sentenceData';
@@ -33,6 +35,8 @@ import SentenceBuilderGame from './components/SentenceBuilderGame';
 import ToneGame from './components/ToneGame';
 import ClueHuntGame from './components/ClueHuntGame';
 import TrueFalseGame from './components/TrueFalseGame';
+import DictationBuilderGame from './components/DictationBuilderGame';
+import CategorySortGame from './components/CategorySortGame';
 import VocabManagerTab from './components/VocabManagerTab';
 
 const STORAGE_KEY = 'baolinguo_kids_vocab_v1';
@@ -374,6 +378,28 @@ export default function App() {
                 >
                   <CheckSquare className="w-4 h-4" /> Đúng Hay Sai?
                 </button>
+
+                <button
+                  onClick={() => handleSelectMode('dictation')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
+                    gameMode === 'dictation'
+                      ? 'bg-indigo-600 text-white shadow'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  <Ear className="w-4 h-4" /> Nghe &amp; Xếp Câu
+                </button>
+
+                <button
+                  onClick={() => handleSelectMode('category_sort')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
+                    gameMode === 'category_sort'
+                      ? 'bg-indigo-600 text-white shadow'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  <FolderKanban className="w-4 h-4" /> Phân Loại Chủ Đề
+                </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
@@ -510,6 +536,27 @@ export default function App() {
                   setStreak((st) => st + 1);
                 }}
                 onWrongStreakReset={() => setStreak(0)}
+                onChooseOtherMode={() => handleSelectMode('listen')}
+              />
+            )}
+            {gameMode === 'dictation' && (
+              <DictationBuilderGame
+                sentenceList={sentenceList}
+                questionLimit={gameConfig.questionLimits.dictation ?? gameConfig.questionLimits.sentence}
+                allowRepeatIfShort={gameConfig.allowRepeatIfShort}
+                onAddScore={(pts) => setScore((s) => s + pts)}
+                onChooseOtherMode={() => handleSelectMode('sentence')}
+              />
+            )}
+
+            {gameMode === 'category_sort' && (
+              <CategorySortGame
+                allVocab={vocabList}
+                questionLimit={
+                  gameConfig.questionLimits.category_sort ?? gameConfig.questionLimits.listen
+                }
+                allowRepeatIfShort={gameConfig.allowRepeatIfShort}
+                onAddScore={(pts) => setScore((s) => s + pts)}
                 onChooseOtherMode={() => handleSelectMode('listen')}
               />
             )}
