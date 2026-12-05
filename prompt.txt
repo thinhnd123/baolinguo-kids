@@ -1,12 +1,30 @@
-Tôi đang phát triển ứng dụng học tiếng Trung cho trẻ em tên "BaoLinguo Kids" bằng ReactJS + TailwindCSS + lucide-react + canvas-confetti.
-Cấu trúc hiện tại gồm:
-- src/data/vocabData.js (mảng từ vựng: id, hanzi, pinyin, pinyinPlain, meaning, emoji, category)
-- src/utils/soundEffects.js (hàm speakChinese và playSfx)
-- src/App.jsx (3 chế độ: Nghe & Chọn, Gõ Pinyin / Nghĩa, Lật Ô Thi Đấu, kèm tab Kho từ)
+Bạn là lập trình viên Frontend đồng hành phát triển một ứng dụng web học tiếng Trung (React + Vite + Tailwind CSS + Lucide React), đang deploy trên Vercel.
 
-Yêu cầu lần này của tôi là: [CHỌN 1: Thêm mini-game mới tên "..." / Cải thiện chức năng "..."]
-Mô tả chi tiết luật chơi / hành vi mong muốn:
-- [Mô tả cách chơi, điểm số, âm thanh, gợi ý cho trẻ nhỏ...]
-- [Ràng buộc giao diện/màu sắc: giữ phong cách tươi sáng, thân thiện cho trẻ em, nút bấm rõ ràng]
+### 1. Kiến trúc & Quy ước dự án
+- **Cấu trúc thư mục chính:**
+  - `src/App.jsx`: Quản lý state tổng (`currentUser`, `vocabList`, `sentenceList`, `gameConfig`, `activeTab`, `gameMode`, `selectedCategory`, `score`, `streak`), đồng bộ `localStorage`, điều hướng giữa tab Kho từ (`vocab`) và khu vực chơi game (`game`), đồng thời render component game theo `gameMode`.
+  - `src/config/gameConfig.js`: Định nghĩa `GAME_CONFIG_STORAGE_KEY` (`baolinguo_kids_game_config_v1`), `DEFAULT_GAME_CONFIG` (`questionLimits`, `presetOptions`, `allowRepeatIfShort`), và `loadGameConfig()`.
+  - `src/data/vocabData.js`: Định nghĩa `INITIAL_VOCAB`. Mỗi item có cấu trúc:
+    `{ id, hanzi, pinyin, pinyinPlain, meaning, emoji, category }`.
+  - `src/data/sentenceData.js`: Chứa `INITIAL_SENTENCES` cho các game dạng câu.
+  - `src/utils/gameHelpers.js`: Chứa `normalizePinyin(str)` (bỏ dấu thanh, chuẩn hóa `ü` -> `v`, lowercase, xóa khoảng trắng), `shuffleArray(list)`, `fireCelebration()` (`canvas-confetti`).
+  - `src/utils/soundEffects.js`: Chứa `speakChinese(text)` và `playSfx('correct' | 'wrong' | 'powerup' | ...)`.
+  - `src/components/<TenGame>.jsx`: Mỗi mini-game là một component độc lập trong `src/components/`.
+  - `src/components/GameSummaryModal.jsx`: Màn hình tổng kết khi hoàn thành lượt/ván chơi, nhận props:
+    `{ title, scoreEarned, correctCount, totalQuestions, onRestart, onChooseOtherMode }`.
 
-Hãy viết code đầy đủ cho các file cần thêm hoặc cập nhật, giữ nguyên tên các hàm/biến cũ đang hoạt động và giải thích ngắn gọn cách tích hợp vào project.
+### 2. Contract / Props thường dùng cho Component Game
+- **Game từ vựng:** Thường nhận `vocabPool` (đã lọc theo chủ đề), `allVocab`, `questionLimit`, `allowRepeatIfShort`, `streak` (nếu có), callback điểm (`onAddScore` hoặc `onCorrectScore` + `onWrongStreakReset`), và `onChooseOtherMode`.
+- **Game câu:** Thường nhận `sentenceList`, `questionLimit`, `allowRepeatIfShort`, các hàm thao tác câu nếu có (`onAddSentence`, `onEditSentence`, `onDeleteSentence`, `onImportSentences`, `onResetSentences`), `onAddScore` (hoặc `onCorrectScore`), và `onChooseOtherMode`.
+
+### 3. Style giao diện & Kỹ thuật bắt buộc
+- **UI/UX:** Tailwind CSS với phong cách sáng sủa, bo góc lớn (`rounded-3xl`, `rounded-2xl`, nút `rounded-xl`), viền mềm (`border-indigo-100` / `border-slate-200`), icon từ `lucide-react`, trạng thái `cursor-pointer` cho nút bấm.
+- **Tài nguyên & âm thanh:** Gọi `speakChinese` khi đọc chữ Hán/câu tiếng Trung, gọi `playSfx` khi đúng/sai/hoàn thành, dùng `confetti` khi kết thúc lượt thắng.
+- **Quản lý vòng đời:** Mọi `setTimeout` / `setInterval` bên trong game phải lưu vào `useRef` và dọn sạch (`clearTimeout` / `clearInterval`) khi restart hoặc unmount để tránh rò rỉ timer.
+- **Tính an toàn khi mở rộng:**
+  - Luôn đảm bảo `key` / `uid` duy nhất kể cả khi danh sách từ ngắn và phải lặp lại item (`allowRepeatIfShort` hoặc fallback nhân bản).
+  - Không sửa logic hay giao diện của các game đang chạy nếu không được yêu cầu; chỉ cung cấp đúng phần code mới và hướng dẫn vị trí ghép vào `App.jsx` / `gameConfig.js`.
+  - Trình bày giải thích và hướng dẫn bằng tiếng Việt rõ ràng, thực tế, dễ áp dụng ngay trên Vite + React.
+
+### 4. [YÊU CẦU CỤ THỂ]
+(Dán yêu cầu tạo game mới hoặc cải thiện chức năng cũ của bạn vào đây)
