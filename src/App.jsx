@@ -17,6 +17,7 @@ import {
   Ear,
   FolderKanban,
   Hammer,
+  Truck,
 } from 'lucide-react';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { INITIAL_SENTENCES } from './data/sentenceData';
@@ -39,6 +40,7 @@ import TrueFalseGame from './components/TrueFalseGame';
 import DictationBuilderGame from './components/DictationBuilderGame';
 import CategorySortGame from './components/CategorySortGame';
 import WhackHanziGame from './components/WhackHanziGame';
+import ConveyorExpressGame from './components/ConveyorExpressGame';
 import VocabManagerTab from './components/VocabManagerTab';
 
 const STORAGE_KEY = 'baolinguo_kids_vocab_v1';
@@ -413,6 +415,17 @@ export default function App() {
                 >
                   <Hammer className="w-4 h-4" /> Đập Chuột Chữ Hán
                 </button>
+
+                <button
+                  onClick={() => handleSelectMode('conveyor')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
+                    gameMode === 'conveyor'
+                      ? 'bg-indigo-600 text-white shadow'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  <Truck className="w-4 h-4" /> Băng Chuyền Giao Hàng
+                </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
@@ -579,6 +592,17 @@ export default function App() {
                 vocabPool={filteredVocab}
                 allVocab={vocabList}
                 questionLimit={gameConfig.questionLimits.whack ?? gameConfig.questionLimits.listen}
+                allowRepeatIfShort={gameConfig.allowRepeatIfShort}
+                onAddScore={(pts) => setScore((s) => s + pts)}
+                onChooseOtherMode={() => handleSelectMode('listen')}
+              />
+            )}
+
+            {gameMode === 'conveyor' && (
+              <ConveyorExpressGame
+                vocabPool={filteredVocab}
+                allVocab={vocabList}
+                questionLimit={gameConfig.questionLimits.conveyor ?? gameConfig.questionLimits.listen}
                 allowRepeatIfShort={gameConfig.allowRepeatIfShort}
                 onAddScore={(pts) => setScore((s) => s + pts)}
                 onChooseOtherMode={() => handleSelectMode('listen')}

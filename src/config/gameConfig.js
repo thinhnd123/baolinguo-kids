@@ -8,6 +8,7 @@ export const DEFAULT_GAME_CONFIG = {
     sentence: 8,
     tone: 10,
     whack: 10,
+    conveyor: 10,
   },
   presetOptions: [5, 10, 15, 20],
   allowRepeatIfShort: true,
