@@ -19,6 +19,7 @@ import {
   Hammer,
   Truck,
   Lightbulb,
+  Crown,
 } from 'lucide-react';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { INITIAL_SENTENCES } from './data/sentenceData';
@@ -43,6 +44,7 @@ import CategorySortGame from './components/CategorySortGame';
 import WhackHanziGame from './components/WhackHanziGame';
 import ConveyorExpressGame from './components/ConveyorExpressGame';
 import WordGuessGame from './components/WordGuessGame';
+import MillionaireGame from './components/MillionaireGame';
 import VocabManagerTab from './components/VocabManagerTab';
 
 const STORAGE_KEY = 'baolinguo_kids_vocab_v1';
@@ -72,6 +74,120 @@ function loadInitialSentences() {
   }
 }
 
+const GAME_GROUPS = [
+  {
+    id: 'listening_reflex',
+    title: 'Nghe & Phản xạ',
+    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+    items: [
+      {
+        mode: 'listen',
+        label: 'Nghe & Chọn',
+        desc: 'Nghe phát âm, chọn chữ Hán',
+        icon: Headphones,
+      },
+      {
+        mode: 'tone',
+        label: 'Nhận Diện Thanh Điệu',
+        desc: 'Nghe 1 chữ, chọn thanh 1–4',
+        icon: AudioWaveform,
+      },
+      {
+        mode: 'truefalse',
+        label: 'Đúng Hay Sai?',
+        desc: 'Phản xạ nhanh Chữ – Pinyin – Nghĩa',
+        icon: CheckSquare,
+      },
+      {
+        mode: 'dictation',
+        label: 'Nghe & Xếp Câu',
+        desc: 'Nghe câu mẫu rồi ghép từ',
+        icon: Ear,
+      },
+    ],
+  },
+  {
+    id: 'vocab_logic',
+    title: 'Mặt chữ, Nghĩa & Tư duy',
+    badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    items: [
+      {
+        mode: 'typing',
+        label: 'Gõ Pinyin / Nghĩa',
+        desc: 'Luyện gõ đối chiếu mặt chữ',
+        icon: Keyboard,
+      },
+      {
+        mode: 'matching',
+        label: 'Ghép Thẻ',
+        desc: 'Lật tìm cặp từ tương ứng',
+        icon: Puzzle,
+      },
+      {
+        mode: 'clue',
+        label: 'Truy Tìm Manh Mối',
+        desc: 'Mở dần gợi ý để đoán từ',
+        icon: Search,
+      },
+      {
+        mode: 'word_guess',
+        label: 'Đoán Chữ Hán Ẩn',
+        desc: 'Suy luận chữ Hán qua gợi ý',
+        icon: Lightbulb,
+      },
+      {
+        mode: 'category_sort',
+        label: 'Phân Loại Chủ Đề',
+        desc: 'Đưa từ vựng vào đúng rổ',
+        icon: FolderKanban,
+      },
+      {
+        mode: 'sentence',
+        label: 'Sắp Xếp Câu',
+        desc: 'Ghép các khối từ thành câu',
+        icon: AlignLeft,
+      },
+    ],
+  },
+  {
+    id: 'classroom_arena',
+    title: 'Thi đấu & Sân khấu lớp học',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    items: [
+      {
+        mode: 'board',
+        label: 'Lật Ô Thi Đấu',
+        desc: 'Chia đội, lật ô & thẻ thách đấu',
+        icon: Users,
+      },
+      {
+        mode: 'bubble',
+        label: 'Bắt Bong Bóng',
+        desc: 'Bắt đúng bóng chữ theo nhịp',
+        icon: CircleDot,
+      },
+      {
+        mode: 'whack',
+        label: 'Đập Chuột Chữ Hán',
+        desc: 'Phản xạ nhanh đập đúng chữ',
+        icon: Hammer,
+      },
+      {
+        mode: 'conveyor',
+        label: 'Băng Chuyền Giao Hàng',
+        desc: 'Chọn đúng vật phẩm theo yêu cầu',
+        icon: Truck,
+      },
+      {
+        mode: 'millionaire',
+        label: 'Triệu Phú Tiếng Trung',
+        desc: '10 mốc thưởng + 3 trợ giúp',
+        icon: Crown,
+      },
+    ],
+  },
+];
+
 export default function App() {
   const [currentUser, setCurrentUser] = useState(loadSavedAuthUser);
   const [vocabList, setVocabList] = useState(loadInitialVocab);
@@ -82,6 +198,7 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState('Tất cả');
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [isGamePickerOpen, setIsGamePickerOpen] = useState(true);
 
   useEffect(() => {
     try {
@@ -148,6 +265,7 @@ export default function App() {
   const handleSelectMode = (mode) => {
     setGameMode(mode);
     setActiveTab('game');
+    setIsGamePickerOpen(false);
   };
 
   const handleAddVocab = (item) => {
@@ -206,6 +324,9 @@ export default function App() {
       },
     }));
   };
+  const activeGameItem = GAME_GROUPS.flatMap((g) => g.items).find(
+    (item) => item.mode === gameMode
+  );
 
   return (
     <div className="min-h-screen bg-linear-to-br from-sky-50 via-indigo-50 to-amber-50 text-slate-800">
@@ -281,164 +402,101 @@ export default function App() {
         ) : (
           <section className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-indigo-100 shadow-sm">
-              <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={() => handleSelectMode('listen')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                    gameMode === 'listen'
-                      ? 'bg-indigo-600 text-white shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <Headphones className="w-4 h-4" /> Nghe &amp; Chọn
-                </button>
-                <button
-                  onClick={() => handleSelectMode('typing')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                    gameMode === 'typing'
-                      ? 'bg-indigo-600 text-white shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <Keyboard className="w-4 h-4" /> Gõ Pinyin / Nghĩa
-                </button>
-                <button
-                  onClick={() => handleSelectMode('board')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                    gameMode === 'board'
-                      ? 'bg-indigo-600 text-white shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <Users className="w-4 h-4" /> Lật Ô Thi Đấu
-                </button>
-                <button
-                  onClick={() => handleSelectMode('matching')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                    gameMode === 'matching'
-                      ? 'bg-indigo-600 text-white shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <Puzzle className="w-4 h-4" /> Ghép Thẻ
-                </button>
-                <button
-                  onClick={() => handleSelectMode('bubble')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                    gameMode === 'bubble'
-                      ? 'bg-indigo-600 text-white shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <CircleDot className="w-4 h-4" /> Bắt Bong Bóng
-                </button>
-                <button
-                  onClick={() => handleSelectMode('sentence')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                    gameMode === 'sentence'
-                      ? 'bg-indigo-600 text-white shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <AlignLeft className="w-4 h-4" /> Sắp Xếp Câu
-                </button>
-                <button
-                  onClick={() => handleSelectMode('sentence')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                    gameMode === 'sentence'
-                      ? 'bg-indigo-600 text-white shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <AlignLeft className="w-4 h-4" /> Sắp Xếp Câu
-                </button>
-                <button
-                  onClick={() => handleSelectMode('tone')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                    gameMode === 'tone'
-                      ? 'bg-indigo-600 text-white shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <AudioWaveform className="w-4 h-4" /> Nhận Diện Thanh Điệu
-                </button>
+              <div className="bg-white rounded-3xl p-4 sm:p-5 border border-indigo-100 shadow-sm space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
+                      Chọn trò chơi ({GAME_GROUPS.reduce((acc, g) => acc + g.items.length, 0)} chế độ)
+                    </span>
 
-                <button
-                  onClick={() => handleSelectMode('clue')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                    gameMode === 'clue'
-                      ? 'bg-indigo-600 text-white shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <Search className="w-4 h-4" /> Truy Tìm Manh Mối
-                </button>
+                    {activeGameItem && (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold">
+                        <span>Đang chơi:</span>
+                        <span>{activeGameItem.label}</span>
+                      </span>
+                    )}
+                  </div>
 
-                <button
-                  onClick={() => handleSelectMode('truefalse')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                    gameMode === 'truefalse'
-                      ? 'bg-indigo-600 text-white shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <CheckSquare className="w-4 h-4" /> Đúng Hay Sai?
-                </button>
+                  <div className="flex items-center gap-3">
+                    {isGamePickerOpen && (
+                      <span className="hidden sm:inline text-xs text-slate-500">
+                        Bấm vào thẻ để mở ngay trò chơi tương ứng
+                      </span>
+                    )}
 
-                <button
-                  onClick={() => handleSelectMode('dictation')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                    gameMode === 'dictation'
-                      ? 'bg-indigo-600 text-white shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <Ear className="w-4 h-4" /> Nghe &amp; Xếp Câu
-                </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsGamePickerOpen((prev) => !prev)}
+                      className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer"
+                    >
+                      {isGamePickerOpen ? 'Thu gọn danh sách' : 'Mở rộng danh sách'}
+                    </button>
+                  </div>
+                </div>
 
-                <button
-                  onClick={() => handleSelectMode('category_sort')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                    gameMode === 'category_sort'
-                      ? 'bg-indigo-600 text-white shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <FolderKanban className="w-4 h-4" /> Phân Loại Chủ Đề
-                </button>
+                {isGamePickerOpen && (
+                  <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+                    {GAME_GROUPS.map((group) => (
+                      <div
+                        key={group.id}
+                        className="rounded-2xl bg-slate-50/70 border border-slate-200/80 p-3.5 space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${group.badgeClass}`}
+                          >
+                            {group.title}
+                          </span>
+                          <span className="text-[11px] font-semibold text-slate-400">
+                            {group.items.length} game
+                          </span>
+                        </div>
 
-                <button
-                  onClick={() => handleSelectMode('whack')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                    gameMode === 'whack'
-                      ? 'bg-indigo-600 text-white shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <Hammer className="w-4 h-4" /> Đập Chuột Chữ Hán
-                </button>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2">
+                          {group.items.map((item) => {
+                            const IconComponent = item.icon;
+                            const isActive = gameMode === item.mode;
 
-                <button
-                  onClick={() => handleSelectMode('conveyor')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                    gameMode === 'conveyor'
-                      ? 'bg-indigo-600 text-white shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <Truck className="w-4 h-4" /> Băng Chuyền Giao Hàng
-                </button>
-
-                <button
-                  onClick={() => handleSelectMode('word_guess')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                    gameMode === 'word_guess'
-                      ? 'bg-indigo-600 text-white shadow'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <Lightbulb className="w-4 h-4" /> Đoán Chữ Hán Ẩn
-                </button>
+                            return (
+                              <button
+                                key={item.mode}
+                                type="button"
+                                onClick={() => handleSelectMode(item.mode)}
+                                className={`w-full p-2.5 rounded-xl border text-left transition flex items-center gap-3 cursor-pointer ${
+                                  isActive
+                                    ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+                                    : 'bg-white border-slate-200/90 text-slate-800 hover:border-indigo-300 hover:bg-indigo-50/40'
+                                }`}
+                              >
+                                <span
+                                  className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                                    isActive
+                                      ? 'bg-white/20 text-white'
+                                      : 'bg-indigo-50 text-indigo-600'
+                                  }`}
+                                >
+                                  <IconComponent className="w-4 h-4" />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-xs sm:text-sm font-bold truncate">
+                                    {item.label}
+                                  </div>
+                                  <div
+                                    className={`text-[11px] truncate ${
+                                      isActive ? 'text-indigo-100' : 'text-slate-500'
+                                    }`}
+                                  >
+                                    {item.desc}
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
@@ -628,6 +686,15 @@ export default function App() {
                 allVocab={vocabList}
                 questionLimit={gameConfig.questionLimits.word_guess ?? gameConfig.questionLimits.listen}
                 allowRepeatIfShort={gameConfig.allowRepeatIfShort}
+                onAddScore={(pts) => setScore((s) => s + pts)}
+                onChooseOtherMode={() => handleSelectMode('listen')}
+              />
+            )}
+
+            {gameMode === 'millionaire' && (
+              <MillionaireGame
+                vocabPool={filteredVocab}
+                allVocab={vocabList}
                 onAddScore={(pts) => setScore((s) => s + pts)}
                 onChooseOtherMode={() => handleSelectMode('listen')}
               />
