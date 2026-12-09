@@ -20,6 +20,7 @@ import {
   Truck,
   Lightbulb,
   Crown,
+  History,
 } from 'lucide-react';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { INITIAL_SENTENCES } from './data/sentenceData';
@@ -29,6 +30,8 @@ import {
   loadGameConfig,
 } from './config/gameConfig';
 import { AUTH_STORAGE_KEY, loadSavedAuthUser } from './config/authConfig';
+import { shuffleArray } from './utils/gameHelpers';
+import { pickUnseenQuestions, clearSeenByMode } from './utils/seenQuestions';
 import LoginScreen from './components/LoginScreen';
 import ListenChooseGame from './components/ListenChooseGame';
 import TypingPinyinGame from './components/TypingPinyinGame';
@@ -199,6 +202,7 @@ export default function App() {
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [isGamePickerOpen, setIsGamePickerOpen] = useState(true);
+  const [roundNonce, setRoundNonce] = useState(0);
 
   useEffect(() => {
     try {
@@ -240,6 +244,34 @@ export default function App() {
     return vocabList.filter((v) => v.category === selectedCategory);
   }, [vocabList, selectedCategory]);
 
+  const activeLimit =
+    gameConfig.questionLimits[gameMode] ?? DEFAULT_GAME_CONFIG.questionLimits.typing;
+
+  const unseenVocabPool = useMemo(() => {
+    if (!Array.isArray(filteredVocab) || filteredVocab.length === 0) {
+      return filteredVocab;
+    }
+
+    const { queue } = pickUnseenQuestions({
+      modeKey: `${gameMode}::${selectedCategory}`,
+      pool: filteredVocab,
+      fallbackPool: vocabList,
+      limit: activeLimit,
+      allowRepeatIfShort: gameConfig.allowRepeatIfShort,
+      shuffleArray,
+    });
+
+    return queue.length > 0 ? queue : filteredVocab;
+  }, [
+    activeLimit,
+    filteredVocab,
+    gameConfig.allowRepeatIfShort,
+    gameMode,
+    roundNonce,
+    selectedCategory,
+    vocabList,
+  ]);
+
   const handleLoginSuccess = (account) => {
     setCurrentUser(account);
     try {
@@ -266,6 +298,12 @@ export default function App() {
     setGameMode(mode);
     setActiveTab('game');
     setIsGamePickerOpen(false);
+    setRoundNonce((n) => n + 1);
+  };
+
+  const handleResetSeenQuestions = () => {
+    clearSeenByMode(`${gameMode}::${selectedCategory}`);
+    setRoundNonce((n) => n + 1);
   };
 
   const handleAddVocab = (item) => {
@@ -312,9 +350,6 @@ export default function App() {
     }
   };
 
-  const activeLimit =
-    gameConfig.questionLimits[gameMode] ?? DEFAULT_GAME_CONFIG.questionLimits.typing;
-
   const handleUpdateModeLimit = (newLimit) => {
     setGameConfig((prev) => ({
       ...prev,
@@ -324,6 +359,7 @@ export default function App() {
       },
     }));
   };
+
   const activeGameItem = GAME_GROUPS.flatMap((g) => g.items).find(
     (item) => item.mode === gameMode
   );
@@ -529,12 +565,23 @@ export default function App() {
                     ))}
                   </select>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={handleResetSeenQuestions}
+                  title="Xóa lịch sử câu đã xuất hiện của game và chủ đề hiện tại"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition cursor-pointer"
+                >
+                  <History className="w-3.5 h-3.5" />
+                  <span>Reset lịch sử câu</span>
+                </button>
               </div>
             </div>
 
             {gameMode === 'listen' && (
               <ListenChooseGame
-                vocabPool={filteredVocab}
+                key={`listen-${roundNonce}`}
+                vocabPool={unseenVocabPool}
                 allVocab={vocabList}
                 streak={streak}
                 questionLimit={gameConfig.questionLimits.listen}
@@ -550,7 +597,8 @@ export default function App() {
 
             {gameMode === 'typing' && (
               <TypingPinyinGame
-                vocabPool={filteredVocab}
+                key={`typing-${roundNonce}`}
+                vocabPool={unseenVocabPool}
                 questionLimit={gameConfig.questionLimits.typing}
                 allowRepeatIfShort={gameConfig.allowRepeatIfShort}
                 onAddScore={(pts) => setScore((s) => s + pts)}
@@ -560,7 +608,8 @@ export default function App() {
 
             {gameMode === 'board' && (
               <BoardBattleGame
-                vocabPool={filteredVocab}
+                key={`board-${roundNonce}`}
+                vocabPool={unseenVocabPool}
                 allVocab={vocabList}
                 questionLimit={gameConfig.questionLimits.listen}
                 onChooseOtherMode={() => handleSelectMode('listen')}
@@ -569,7 +618,8 @@ export default function App() {
 
             {gameMode === 'matching' && (
               <MatchingGame
-                vocabPool={filteredVocab}
+                key={`matching-${roundNonce}`}
+                vocabPool={unseenVocabPool}
                 allVocab={vocabList}
                 questionLimit={gameConfig.questionLimits.matching}
                 onAddScore={(pts) => setScore((s) => s + pts)}
@@ -579,7 +629,8 @@ export default function App() {
 
             {gameMode === 'bubble' && (
               <BubblePopGame
-                vocabPool={filteredVocab}
+                key={`bubble-${roundNonce}`}
+                vocabPool={unseenVocabPool}
                 allVocab={vocabList}
                 questionLimit={gameConfig.questionLimits.listen}
                 onAddScore={(pts) => setScore((s) => Math.max(0, s + pts))}
@@ -589,6 +640,7 @@ export default function App() {
 
             {gameMode === 'sentence' && (
               <SentenceBuilderGame
+                key={`sentence-${roundNonce}`}
                 sentenceList={sentenceList}
                 questionLimit={gameConfig.questionLimits.sentence}
                 allowRepeatIfShort={gameConfig.allowRepeatIfShort}
@@ -601,9 +653,11 @@ export default function App() {
                 onChooseOtherMode={() => handleSelectMode('listen')}
               />
             )}
+
             {gameMode === 'tone' && (
               <ToneGame
-                vocabPool={filteredVocab}
+                key={`tone-${roundNonce}`}
+                vocabPool={unseenVocabPool}
                 allVocab={vocabList}
                 questionLimit={gameConfig.questionLimits.tone ?? gameConfig.questionLimits.listen}
                 allowRepeatIfShort={gameConfig.allowRepeatIfShort}
@@ -611,9 +665,11 @@ export default function App() {
                 onChooseOtherMode={() => handleSelectMode('listen')}
               />
             )}
+
             {gameMode === 'clue' && (
               <ClueHuntGame
-                vocabPool={filteredVocab}
+                key={`clue-${roundNonce}`}
+                vocabPool={unseenVocabPool}
                 allVocab={vocabList}
                 questionLimit={gameConfig.questionLimits.clue ?? gameConfig.questionLimits.listen}
                 allowRepeatIfShort={gameConfig.allowRepeatIfShort}
@@ -621,9 +677,11 @@ export default function App() {
                 onChooseOtherMode={() => handleSelectMode('listen')}
               />
             )}
+
             {gameMode === 'truefalse' && (
               <TrueFalseGame
-                vocabPool={filteredVocab}
+                key={`truefalse-${roundNonce}`}
+                vocabPool={unseenVocabPool}
                 allVocab={vocabList}
                 streak={streak}
                 questionLimit={gameConfig.questionLimits.truefalse ?? gameConfig.questionLimits.listen}
@@ -636,8 +694,10 @@ export default function App() {
                 onChooseOtherMode={() => handleSelectMode('listen')}
               />
             )}
+
             {gameMode === 'dictation' && (
               <DictationBuilderGame
+                key={`dictation-${roundNonce}`}
                 sentenceList={sentenceList}
                 questionLimit={gameConfig.questionLimits.dictation ?? gameConfig.questionLimits.sentence}
                 allowRepeatIfShort={gameConfig.allowRepeatIfShort}
@@ -648,6 +708,7 @@ export default function App() {
 
             {gameMode === 'category_sort' && (
               <CategorySortGame
+                key={`category_sort-${roundNonce}`}
                 allVocab={vocabList}
                 questionLimit={
                   gameConfig.questionLimits.category_sort ?? gameConfig.questionLimits.listen
@@ -660,7 +721,8 @@ export default function App() {
 
             {gameMode === 'whack' && (
               <WhackHanziGame
-                vocabPool={filteredVocab}
+                key={`whack-${roundNonce}`}
+                vocabPool={unseenVocabPool}
                 allVocab={vocabList}
                 questionLimit={gameConfig.questionLimits.whack ?? gameConfig.questionLimits.listen}
                 allowRepeatIfShort={gameConfig.allowRepeatIfShort}
@@ -671,7 +733,8 @@ export default function App() {
 
             {gameMode === 'conveyor' && (
               <ConveyorExpressGame
-                vocabPool={filteredVocab}
+                key={`conveyor-${roundNonce}`}
+                vocabPool={unseenVocabPool}
                 allVocab={vocabList}
                 questionLimit={gameConfig.questionLimits.conveyor ?? gameConfig.questionLimits.listen}
                 allowRepeatIfShort={gameConfig.allowRepeatIfShort}
@@ -682,7 +745,8 @@ export default function App() {
 
             {gameMode === 'word_guess' && (
               <WordGuessGame
-                vocabPool={filteredVocab}
+                key={`word_guess-${roundNonce}`}
+                vocabPool={unseenVocabPool}
                 allVocab={vocabList}
                 questionLimit={gameConfig.questionLimits.word_guess ?? gameConfig.questionLimits.listen}
                 allowRepeatIfShort={gameConfig.allowRepeatIfShort}
@@ -693,7 +757,8 @@ export default function App() {
 
             {gameMode === 'millionaire' && (
               <MillionaireGame
-                vocabPool={filteredVocab}
+                key={`millionaire-${roundNonce}`}
+                vocabPool={unseenVocabPool}
                 allVocab={vocabList}
                 onAddScore={(pts) => setScore((s) => s + pts)}
                 onChooseOtherMode={() => handleSelectMode('listen')}
