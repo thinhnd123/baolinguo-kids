@@ -25,6 +25,7 @@ import {
   FileText,
   AlertTriangle,
   Award,
+  Disc
 } from 'lucide-react';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { INITIAL_SENTENCES } from './data/sentenceData';
@@ -56,6 +57,7 @@ import LineConnectGame from './components/LineConnectGame';
 import FillBlankSentenceGame from './components/FillBlankSentenceGame';
 import SpotErrorSentenceGame from './components/SpotErrorSentenceGame';
 import OlympiaPeakGame from './components/OlympiaPeakGame';
+import MagicWheelGame from './components/MagicWheelGame';
 import VocabManagerTab from './components/VocabManagerTab';
 
 const STORAGE_KEY = 'baolinguo_kids_vocab_v1';
@@ -214,6 +216,12 @@ const GAME_GROUPS = [
         label: 'Đường Lên Đỉnh Olympia',
         desc: 'Thi cá nhân, Ngôi sao hy vọng & cướp điểm',
         icon: Award,
+      },
+      {
+        mode: 'magic_wheel',
+        label: 'Chiếc Nón Kỳ Diệu',
+        desc: 'Quay nón điểm & lật ô chữ Pinyin/Hán',
+        icon: Disc,
       },
     ],
   },
@@ -878,6 +886,20 @@ export default function App() {
                 sentenceList={unseenSentencePool}
                 questionLimit={
                   gameConfig.questionLimits.olympia ?? gameConfig.questionLimits.listen
+                }
+                onAddScore={(pts) => setScore((s) => s + pts)}
+                onChooseOtherMode={() => handleSelectMode('listen')}
+              />
+            )}
+
+            {gameMode === 'magic_wheel' && (
+              <MagicWheelGame
+                key={`magic_wheel-${roundNonce}`}
+                vocabPool={unseenVocabPool}
+                allVocab={vocabList}
+                sentenceList={unseenSentencePool}
+                questionLimit={
+                  gameConfig.questionLimits.magic_wheel ?? gameConfig.questionLimits.listen
                 }
                 onAddScore={(pts) => setScore((s) => s + pts)}
                 onChooseOtherMode={() => handleSelectMode('listen')}

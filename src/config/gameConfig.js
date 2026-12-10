@@ -14,6 +14,7 @@ export const DEFAULT_GAME_CONFIG = {
     fill_blank: 8,
     spot_error: 8,
     olympia: 10,
+    magic_wheel: 8,
     
   },
   presetOptions: [5, 10, 15, 20],
