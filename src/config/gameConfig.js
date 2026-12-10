@@ -13,6 +13,8 @@ export const DEFAULT_GAME_CONFIG = {
     line_connect: 8,
     fill_blank: 8,
     spot_error: 8,
+    olympia: 10,
+    
   },
   presetOptions: [5, 10, 15, 20],
   allowRepeatIfShort: true,

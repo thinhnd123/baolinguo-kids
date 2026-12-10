@@ -24,6 +24,7 @@ import {
   Link2,
   FileText,
   AlertTriangle,
+  Award,
 } from 'lucide-react';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { INITIAL_SENTENCES } from './data/sentenceData';
@@ -54,6 +55,7 @@ import MillionaireGame from './components/MillionaireGame';
 import LineConnectGame from './components/LineConnectGame';
 import FillBlankSentenceGame from './components/FillBlankSentenceGame';
 import SpotErrorSentenceGame from './components/SpotErrorSentenceGame';
+import OlympiaPeakGame from './components/OlympiaPeakGame';
 import VocabManagerTab from './components/VocabManagerTab';
 
 const STORAGE_KEY = 'baolinguo_kids_vocab_v1';
@@ -206,6 +208,12 @@ const GAME_GROUPS = [
         label: 'Triệu Phú Tiếng Trung',
         desc: '10 mốc thưởng + 3 trợ giúp',
         icon: Crown,
+      },
+      {
+        mode: 'olympia',
+        label: 'Đường Lên Đỉnh Olympia',
+        desc: 'Thi cá nhân, Ngôi sao hy vọng & cướp điểm',
+        icon: Award,
       },
     ],
   },
@@ -859,6 +867,20 @@ export default function App() {
                 allowRepeatIfShort={gameConfig.allowRepeatIfShort}
                 onAddScore={(pts) => setScore((s) => s + pts)}
                 onChooseOtherMode={() => handleSelectMode('sentence')}
+              />
+            )}
+
+            {gameMode === 'olympia' && (
+              <OlympiaPeakGame
+                key={`olympia-${roundNonce}`}
+                vocabPool={unseenVocabPool}
+                allVocab={vocabList}
+                sentenceList={unseenSentencePool}
+                questionLimit={
+                  gameConfig.questionLimits.olympia ?? gameConfig.questionLimits.listen
+                }
+                onAddScore={(pts) => setScore((s) => s + pts)}
+                onChooseOtherMode={() => handleSelectMode('listen')}
               />
             )}
           </section>
