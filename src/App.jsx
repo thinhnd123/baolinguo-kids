@@ -21,6 +21,8 @@ import {
   Lightbulb,
   Crown,
   History,
+  Link2,
+
 } from 'lucide-react';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { INITIAL_SENTENCES } from './data/sentenceData';
@@ -48,6 +50,7 @@ import WhackHanziGame from './components/WhackHanziGame';
 import ConveyorExpressGame from './components/ConveyorExpressGame';
 import WordGuessGame from './components/WordGuessGame';
 import MillionaireGame from './components/MillionaireGame';
+import LineConnectGame from './components/LineConnectGame';
 import VocabManagerTab from './components/VocabManagerTab';
 
 const STORAGE_KEY = 'baolinguo_kids_vocab_v1';
@@ -149,6 +152,12 @@ const GAME_GROUPS = [
         label: 'Sắp Xếp Câu',
         desc: 'Ghép các khối từ thành câu',
         icon: AlignLeft,
+      },
+      {
+        mode: 'line_connect',
+        label: 'Nối Cột Siêu Tốc',
+        desc: 'Nối nhanh Chữ Hán với nghĩa',
+        icon: Link2,
       },
     ],
   },
@@ -760,6 +769,20 @@ export default function App() {
                 key={`millionaire-${roundNonce}`}
                 vocabPool={unseenVocabPool}
                 allVocab={vocabList}
+                onAddScore={(pts) => setScore((s) => s + pts)}
+                onChooseOtherMode={() => handleSelectMode('listen')}
+              />
+            )}
+
+            {gameMode === 'line_connect' && (
+              <LineConnectGame
+                key={`line_connect-${roundNonce}`}
+                vocabPool={unseenVocabPool}
+                allVocab={vocabList}
+                questionLimit={
+                  gameConfig.questionLimits.line_connect ?? gameConfig.questionLimits.matching
+                }
+                allowRepeatIfShort={gameConfig.allowRepeatIfShort}
                 onAddScore={(pts) => setScore((s) => s + pts)}
                 onChooseOtherMode={() => handleSelectMode('listen')}
               />

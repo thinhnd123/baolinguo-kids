@@ -10,6 +10,8 @@ export const DEFAULT_GAME_CONFIG = {
     whack: 10,
     conveyor: 10,
     word_guess: 10,
+    line_connect: 8,
+    
   },
   presetOptions: [5, 10, 15, 20],
   allowRepeatIfShort: true,
