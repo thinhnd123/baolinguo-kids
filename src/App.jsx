@@ -22,7 +22,7 @@ import {
   Crown,
   History,
   Link2,
-
+  FileText,
 } from 'lucide-react';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { INITIAL_SENTENCES } from './data/sentenceData';
@@ -51,6 +51,7 @@ import ConveyorExpressGame from './components/ConveyorExpressGame';
 import WordGuessGame from './components/WordGuessGame';
 import MillionaireGame from './components/MillionaireGame';
 import LineConnectGame from './components/LineConnectGame';
+import FillBlankSentenceGame from './components/FillBlankSentenceGame';
 import VocabManagerTab from './components/VocabManagerTab';
 
 const STORAGE_KEY = 'baolinguo_kids_vocab_v1';
@@ -159,6 +160,7 @@ const GAME_GROUPS = [
         desc: 'Nối nhanh Chữ Hán với nghĩa',
         icon: Link2,
       },
+      { mode: 'fill_blank', label: 'Điền Từ Vào Chỗ Trống', desc: 'Chọn từ khớp ngữ cảnh câu', icon: FileText }
     ],
   },
   {
@@ -281,6 +283,29 @@ export default function App() {
     vocabList,
   ]);
 
+  const unseenSentencePool = useMemo(() => {
+    if (!Array.isArray(sentenceList) || sentenceList.length === 0) {
+      return sentenceList;
+    }
+
+    const { queue } = pickUnseenQuestions({
+      modeKey: `${gameMode}::sentences`,
+      pool: sentenceList,
+      fallbackPool: sentenceList,
+      limit: activeLimit,
+      allowRepeatIfShort: gameConfig.allowRepeatIfShort,
+      shuffleArray,
+    });
+
+    return queue.length > 0 ? queue : sentenceList;
+  }, [
+    activeLimit,
+    gameConfig.allowRepeatIfShort,
+    gameMode,
+    roundNonce,
+    sentenceList,
+  ]);
+
   const handleLoginSuccess = (account) => {
     setCurrentUser(account);
     try {
@@ -311,7 +336,16 @@ export default function App() {
   };
 
   const handleResetSeenQuestions = () => {
-    clearSeenByMode(`${gameMode}::${selectedCategory}`);
+    const isSentenceGame =
+      gameMode === 'sentence' ||
+      gameMode === 'dictation' ||
+      gameMode === 'fill_blank';
+
+    const targetModeKey = isSentenceGame
+      ? `${gameMode}::sentences`
+      : `${gameMode}::${selectedCategory}`;
+
+    clearSeenByMode(targetModeKey);
     setRoundNonce((n) => n + 1);
   };
 
@@ -785,6 +819,21 @@ export default function App() {
                 allowRepeatIfShort={gameConfig.allowRepeatIfShort}
                 onAddScore={(pts) => setScore((s) => s + pts)}
                 onChooseOtherMode={() => handleSelectMode('listen')}
+              />
+            )}
+
+            {gameMode === 'fill_blank' && (
+              <FillBlankSentenceGame
+                key={`fill_blank-${roundNonce}`}
+                sentenceList={unseenSentencePool}
+                vocabPool={filteredVocab}
+                allVocab={vocabList}
+                questionLimit={
+                  gameConfig.questionLimits.fill_blank ?? gameConfig.questionLimits.sentence
+                }
+                allowRepeatIfShort={gameConfig.allowRepeatIfShort}
+                onAddScore={(pts) => setScore((s) => s + pts)}
+                onChooseOtherMode={() => handleSelectMode('sentence')}
               />
             )}
           </section>
