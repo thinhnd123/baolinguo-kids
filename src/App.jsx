@@ -23,6 +23,7 @@ import {
   History,
   Link2,
   FileText,
+  AlertTriangle,
 } from 'lucide-react';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { INITIAL_SENTENCES } from './data/sentenceData';
@@ -52,6 +53,7 @@ import WordGuessGame from './components/WordGuessGame';
 import MillionaireGame from './components/MillionaireGame';
 import LineConnectGame from './components/LineConnectGame';
 import FillBlankSentenceGame from './components/FillBlankSentenceGame';
+import SpotErrorSentenceGame from './components/SpotErrorSentenceGame';
 import VocabManagerTab from './components/VocabManagerTab';
 
 const STORAGE_KEY = 'baolinguo_kids_vocab_v1';
@@ -160,7 +162,14 @@ const GAME_GROUPS = [
         desc: 'Nối nhanh Chữ Hán với nghĩa',
         icon: Link2,
       },
-      { mode: 'fill_blank', label: 'Điền Từ Vào Chỗ Trống', desc: 'Chọn từ khớp ngữ cảnh câu', icon: FileText }
+      { mode: 'fill_blank', label: 'Điền Từ Vào Chỗ Trống', desc: 'Chọn từ khớp ngữ cảnh câu', icon: FileText },
+      {
+        mode: 'spot_error',
+        label: 'Sửa Lỗi Sai Trong Câu',
+        desc: 'Tìm từ sai và chọn từ sửa đúng',
+        icon: AlertTriangle,
+      },
+      
     ],
   },
   {
@@ -339,7 +348,8 @@ export default function App() {
     const isSentenceGame =
       gameMode === 'sentence' ||
       gameMode === 'dictation' ||
-      gameMode === 'fill_blank';
+      gameMode === 'fill_blank'||
+      gameMode === 'spot_error';
 
     const targetModeKey = isSentenceGame
       ? `${gameMode}::sentences`
@@ -830,6 +840,21 @@ export default function App() {
                 allVocab={vocabList}
                 questionLimit={
                   gameConfig.questionLimits.fill_blank ?? gameConfig.questionLimits.sentence
+                }
+                allowRepeatIfShort={gameConfig.allowRepeatIfShort}
+                onAddScore={(pts) => setScore((s) => s + pts)}
+                onChooseOtherMode={() => handleSelectMode('sentence')}
+              />
+            )}
+
+            {gameMode === 'spot_error' && (
+              <SpotErrorSentenceGame
+                key={`spot_error-${roundNonce}`}
+                sentenceList={unseenSentencePool}
+                vocabPool={filteredVocab}
+                allVocab={vocabList}
+                questionLimit={
+                  gameConfig.questionLimits.spot_error ?? gameConfig.questionLimits.sentence
                 }
                 allowRepeatIfShort={gameConfig.allowRepeatIfShort}
                 onAddScore={(pts) => setScore((s) => s + pts)}
