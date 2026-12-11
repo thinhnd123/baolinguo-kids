@@ -15,7 +15,7 @@ export const DEFAULT_GAME_CONFIG = {
     spot_error: 8,
     olympia: 10,
     magic_wheel: 8,
-    
+    picture_guess: 8,
   },
   presetOptions: [5, 10, 15, 20],
   allowRepeatIfShort: true,

@@ -25,7 +25,8 @@ import {
   FileText,
   AlertTriangle,
   Award,
-  Disc
+  Disc,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { INITIAL_SENTENCES } from './data/sentenceData';
@@ -58,6 +59,7 @@ import FillBlankSentenceGame from './components/FillBlankSentenceGame';
 import SpotErrorSentenceGame from './components/SpotErrorSentenceGame';
 import OlympiaPeakGame from './components/OlympiaPeakGame';
 import MagicWheelGame from './components/MagicWheelGame';
+import PictureGuessGame from './components/PictureGuessGame';
 import VocabManagerTab from './components/VocabManagerTab';
 
 const STORAGE_KEY = 'baolinguo_kids_vocab_v1';
@@ -222,6 +224,12 @@ const GAME_GROUPS = [
         label: 'Chiếc Nón Kỳ Diệu',
         desc: 'Quay nón điểm & lật ô chữ Pinyin/Hán',
         icon: Disc,
+      },
+      {
+        mode: 'picture_guess',
+        label: 'Đuổi Hình Bắt Chữ',
+        desc: 'Nhìn Emoji đoán từ & ghép chữ Hán',
+        icon: ImageIcon,
       },
     ],
   },
@@ -900,6 +908,19 @@ export default function App() {
                 sentenceList={unseenSentencePool}
                 questionLimit={
                   gameConfig.questionLimits.magic_wheel ?? gameConfig.questionLimits.listen
+                }
+                onAddScore={(pts) => setScore((s) => s + pts)}
+                onChooseOtherMode={() => handleSelectMode('listen')}
+              />
+            )}
+
+            {gameMode === 'picture_guess' && (
+              <PictureGuessGame
+                key={`picture-guess-${roundNonce}`}
+                vocabPool={unseenVocabPool}
+                allVocab={vocabList}
+                questionLimit={
+                  gameConfig.questionLimits.picture_guess ?? gameConfig.questionLimits.listen
                 }
                 onAddScore={(pts) => setScore((s) => s + pts)}
                 onChooseOtherMode={() => handleSelectMode('listen')}
