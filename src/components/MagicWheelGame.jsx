@@ -961,7 +961,7 @@ export default function MagicWheelGame({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-5 rounded-3xl bg-slate-50 border border-slate-200/80 p-5 flex flex-col items-center space-y-4">
           <div className="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center">
-            <div className="absolute -top-2 z-20 w-0 h-0 border-l-[12px] border-l-transparent border-r-[12px] border-r-transparent border-t-[22px] border-t-amber-500 drop-shadow" />
+            <div className="absolute -top-2 z-20 w-0 h-0 border-l-12 border-l-transparent border-r-12 border-r-transparent border-t-22 border-t-amber-500 drop-shadow" />
 
             <div
               className="w-full h-full rounded-full overflow-hidden shadow-md border-4 border-white"
