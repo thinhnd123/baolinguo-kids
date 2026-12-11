@@ -27,6 +27,7 @@ import {
   Award,
   Disc,
   Image as ImageIcon,
+  Radar,
 } from 'lucide-react';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { INITIAL_SENTENCES } from './data/sentenceData';
@@ -60,6 +61,7 @@ import SpotErrorSentenceGame from './components/SpotErrorSentenceGame';
 import OlympiaPeakGame from './components/OlympiaPeakGame';
 import MagicWheelGame from './components/MagicWheelGame';
 import PictureGuessGame from './components/PictureGuessGame';
+import RadicalRadarGame from './components/RadicalRadarGame';
 import VocabManagerTab from './components/VocabManagerTab';
 
 const STORAGE_KEY = 'baolinguo_kids_vocab_v1';
@@ -230,6 +232,12 @@ const GAME_GROUPS = [
         label: 'Đuổi Hình Bắt Chữ',
         desc: 'Nhìn Emoji đoán từ & ghép chữ Hán',
         icon: ImageIcon,
+      },
+      {
+        mode: 'radical_radar',
+        label: 'Máy Quét Bộ Thủ',
+        desc: 'Mổ xẻ bộ thủ & thành phần chữ Hán',
+        icon: Radar,
       },
     ],
   },
@@ -921,6 +929,18 @@ export default function App() {
                 allVocab={vocabList}
                 questionLimit={
                   gameConfig.questionLimits.picture_guess ?? gameConfig.questionLimits.listen
+                }
+                onAddScore={(pts) => setScore((s) => s + pts)}
+                onChooseOtherMode={() => handleSelectMode('listen')}
+              />
+            )}
+            {gameMode === 'radical_radar' && (
+              <RadicalRadarGame
+                key={`radical-radar-${roundNonce}`}
+                vocabPool={unseenVocabPool}
+                allVocab={vocabList}
+                questionLimit={
+                  gameConfig.questionLimits.radical_radar ?? gameConfig.questionLimits.listen
                 }
                 onAddScore={(pts) => setScore((s) => s + pts)}
                 onChooseOtherMode={() => handleSelectMode('listen')}
