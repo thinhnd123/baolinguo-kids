@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { DEFAULT_GAME_CONFIG } from '../config/gameConfig';
 import { INITIAL_VOCAB } from '../data/vocabData';
-import { INITIAL_SENTENCES } from '../data/sentenceData';
 import { fireCelebration, shuffleArray } from '../utils/gameHelpers';
 import { playSfx, speakChinese } from '../utils/soundEffects';
 
@@ -95,18 +94,7 @@ function stripToneMarksToAscii(str) {
     .toUpperCase();
 }
 
-function extractHanziChars(str) {
-  if (!str) return [];
-  return Array.from(str).filter((ch) => !/\s/.test(ch));
-}
-
-function buildPuzzle({
-  puzzleMode,
-  vocabPool,
-  allVocab,
-  sentenceList,
-  usedKeys,
-}) {
+function buildPinyinPuzzle({ vocabPool, allVocab, usedKeys }) {
   const activeVocab =
     Array.isArray(vocabPool) && vocabPool.length > 0
       ? vocabPool
@@ -117,117 +105,24 @@ function buildPuzzle({
   const fullVocab =
     Array.isArray(allVocab) && allVocab.length > 0 ? allVocab : INITIAL_VOCAB;
 
-  const activeSentences =
-    Array.isArray(sentenceList) && sentenceList.length > 0
-      ? sentenceList
-      : INITIAL_SENTENCES;
-
-  if (puzzleMode === 'hanzi' && activeSentences.length > 0) {
-    const candidates = activeSentences.filter((s) => {
-      const hz = toReadableText(s.hanzi ?? s.chinese ?? s.sentence ?? s.text);
-      const chars = extractHanziChars(hz).filter(
-        (ch) => !/^[，。！？、,.!?；;：:"]+$/.test(ch)
-      );
-      return chars.length >= 2;
-    });
-
-    const unseen = candidates.filter(
-      (s) => !usedKeys.has(`h:${toReadableText(s.id || s.hanzi || s.sentence)}`)
-    );
-    const pool = unseen.length > 0 ? unseen : candidates.length > 0 ? candidates : activeSentences;
-    const chosen = pool[Math.floor(Math.random() * pool.length)];
-    usedKeys.add(`h:${toReadableText(chosen.id || chosen.hanzi || chosen.sentence)}`);
-
-    const fullHanzi = toReadableText(
-      chosen.hanzi ?? chosen.chinese ?? chosen.sentence ?? chosen.text
-    );
-    const meaning =
-      toReadableText(chosen.meaning ?? chosen.vietnamese ?? chosen.translation) ||
-      'Câu tiếng Trung';
-    const pinyin = toReadableText(chosen.pinyin);
-
-    const rawChars = Array.from(fullHanzi).filter((ch) => !/\s/.test(ch));
-    const slots = rawChars.map((ch, idx) => {
-      const isPunct = /^[，。！？、,.!?；;：:"]+$/.test(ch);
-      return {
-        index: idx,
-        char: ch,
-        matchKey: ch,
-        revealed: isPunct,
-      };
-    });
-
-    const targetChars = Array.from(
-      new Set(slots.filter((s) => !s.revealed).map((s) => s.matchKey))
-    );
-
-    const extraBank = [];
-    const seenBank = new Set(targetChars);
-    for (const v of shuffleArray(fullVocab)) {
-      for (const ch of Array.from(toReadableText(v?.hanzi))) {
-        if (!/\s/.test(ch) && !/^[，。！？、,.!?；;：:"]+$/.test(ch) && !seenBank.has(ch)) {
-          seenBank.add(ch);
-          extraBank.push(ch);
-          if (extraBank.length >= 10) break;
-        }
-      }
-      if (extraBank.length >= 10) break;
-    }
-
-    const tileChoices = shuffleArray([
-      ...targetChars.slice(0, 8),
-      ...extraBank.slice(0, Math.max(4, 12 - Math.min(8, targetChars.length))),
-    ]);
-
-    const distractors = [];
-    const seenOpt = new Set([fullHanzi]);
-    for (const s of shuffleArray(activeSentences)) {
-      const txt = toReadableText(s?.hanzi ?? s?.chinese ?? s?.sentence ?? s?.text);
-      if (txt && !seenOpt.has(txt)) {
-        seenOpt.add(txt);
-        distractors.push({
-          mainText: txt,
-          subText: toReadableText(s?.meaning ?? s?.vietnamese),
-          isCorrect: false,
-        });
-        if (distractors.length >= 3) break;
-      }
-    }
-
-    return {
-      mode: 'hanzi',
-      title: 'Lật Ô Chữ Hán',
-      meaning,
-      pinyin,
-      fullHanzi,
-      emoji: '🧩',
-      category: toReadableText(chosen.category) || 'Kho câu',
-      slots,
-      tileChoices,
-      solveOptions: shuffleArray([
-        { mainText: fullHanzi, subText: meaning, isCorrect: true },
-        ...distractors,
-      ]),
-    };
-  }
-
-  // Mặc định: Lật Ô Chữ Pinyin từ kho từ vựng
   const validVocab = activeVocab.filter(
     (v) => stripToneMarksToAscii(toReadableText(v?.pinyin)).length >= 2
   );
   const poolToUse = validVocab.length > 0 ? validVocab : activeVocab;
   const unseen = poolToUse.filter(
-    (v) => !usedKeys.has(`p:${toReadableText(v.id || v.hanzi)}`)
+    (v, idx) =>
+      !usedKeys.has(`p:${toReadableText(v?.id) || toReadableText(v?.hanzi) || idx}`)
   );
   const source = unseen.length > 0 ? unseen : poolToUse;
   const chosen = source[Math.floor(Math.random() * source.length)];
-  usedKeys.add(`p:${toReadableText(chosen.id || chosen.hanzi)}`);
 
-  const hanzi = toReadableText(chosen.hanzi);
-  const pinyin = toReadableText(chosen.pinyin);
-  const meaning = toReadableText(chosen.meaning) || 'Từ vựng tiếng Trung';
-  const emoji = toReadableText(chosen.emoji) || '🎯';
-  const category = toReadableText(chosen.category) || 'Tổng hợp';
+  const hanzi = toReadableText(chosen?.hanzi) || '你好';
+  usedKeys.add(`p:${toReadableText(chosen?.id) || hanzi}`);
+
+  const pinyin = toReadableText(chosen?.pinyin) || 'nǐ hǎo';
+  const meaning = toReadableText(chosen?.meaning) || 'Từ vựng tiếng Trung';
+  const emoji = toReadableText(chosen?.emoji) || '🎯';
+  const category = toReadableText(chosen?.category) || 'Tổng hợp';
 
   const asciiLetters = Array.from(stripToneMarksToAscii(pinyin));
   const slots = asciiLetters.map((letter, idx) => ({
@@ -237,24 +132,30 @@ function buildPuzzle({
     revealed: false,
   }));
 
-  const distractors = [];
+  const solveOptions = [
+    {
+      mainText: hanzi,
+      pinyinText: pinyin,
+      isCorrect: true,
+    },
+  ];
   const seenOpt = new Set([hanzi.toLowerCase()]);
+
   for (const v of shuffleArray(fullVocab)) {
     const hz = toReadableText(v?.hanzi);
     if (hz && !seenOpt.has(hz.toLowerCase())) {
       seenOpt.add(hz.toLowerCase());
-      distractors.push({
+      solveOptions.push({
         mainText: hz,
-        subText: `${toReadableText(v?.pinyin)} • ${toReadableText(v?.meaning)}`,
+        pinyinText: toReadableText(v?.pinyin),
         isCorrect: false,
       });
-      if (distractors.length >= 3) break;
+      if (solveOptions.length >= 4) break;
     }
   }
 
   return {
-    mode: 'pinyin',
-    title: 'Lật Ô Chữ Pinyin',
+    title: 'Ô Chữ Pinyin',
     meaning,
     pinyin,
     fullHanzi: hanzi,
@@ -262,28 +163,21 @@ function buildPuzzle({
     category,
     slots,
     tileChoices: ALPHABET_LETTERS,
-    solveOptions: shuffleArray([
-      { mainText: hanzi, subText: `${pinyin} • ${meaning}`, isCorrect: true },
-      ...distractors,
-    ]),
+    solveOptions: shuffleArray(solveOptions),
   };
 }
 
 export default function MagicWheelGame({
   vocabPool = [],
   allVocab = [],
-  sentenceList = [],
   questionLimit = DEFAULT_GAME_CONFIG.questionLimits.listen,
   onAddScore,
   onChooseOtherMode,
 }) {
-  // Màn hình thiết lập
   const [setupMode, setSetupMode] = useState('pvp'); // 'pvp' | 'solo'
   const [playerNames, setPlayerNames] = useState(['Thí sinh 1', 'Thí sinh 2']);
   const [soloName, setSoloName] = useState('Thí sinh 1');
-  const [puzzleMode, setPuzzleMode] = useState('pinyin'); // 'pinyin' | 'hanzi'
 
-  // Trạng thái trận đấu
   const [phase, setPhase] = useState('setup'); // 'setup' | 'ready_spin' | 'spinning' | 'guessing_char' | 'solving_puzzle' | 'round_solved' | 'finished'
   const [contestants, setContestants] = useState([]);
   const [roundIndex, setRoundIndex] = useState(0);
@@ -297,7 +191,7 @@ export default function MagicWheelGame({
   const [hidePinyin, setHidePinyin] = useState(false);
   const [timeLeft, setTimeLeft] = useState(TURN_SECONDS);
   const [bannerText, setBannerText] = useState('');
-  const [bannerType, setBannerType] = useState('neutral'); // 'neutral' | 'success' | 'error' | 'warning'
+  const [bannerType, setBannerType] = useState('neutral');
   const [totalHumanBonus, setTotalHumanBonus] = useState(0);
 
   const usedKeysRef = useRef(new Set());
@@ -331,10 +225,9 @@ export default function MagicWheelGame({
       setContestants((prev) =>
         prev.map((c, idx) => {
           if (idx !== cIdx) return c;
-          const nextScore = Math.max(0, c.score + delta);
           return {
             ...c,
-            score: nextScore,
+            score: Math.max(0, c.score + delta),
           };
         })
       );
@@ -349,11 +242,9 @@ export default function MagicWheelGame({
   const loadRound = useCallback(
     (nextRoundIdx, nextTurnIdx, currentContestants) => {
       clearAllTimers();
-      const nextPuzzle = buildPuzzle({
-        puzzleMode,
+      const nextPuzzle = buildPinyinPuzzle({
         vocabPool,
         allVocab,
-        sentenceList,
         usedKeys: usedKeysRef.current,
       });
 
@@ -371,7 +262,7 @@ export default function MagicWheelGame({
         `Vòng ${nextRoundIdx + 1}/${totalRounds} — Lượt của ${currentContestants[nextTurnIdx]?.name}: Bấm QUAY NÓN!`
       );
     },
-    [allVocab, clearAllTimers, puzzleMode, sentenceList, totalRounds, vocabPool]
+    [allVocab, clearAllTimers, totalRounds, vocabPool]
   );
 
   const handleStartGame = () => {
@@ -416,7 +307,7 @@ export default function MagicWheelGame({
     [contestants, turnIdx]
   );
 
-  // Đồng hồ đếm ngược 15 giây trong pha chọn chữ hoặc giải ô chữ
+  // Đồng hồ đếm ngược 15 giây trong pha chọn chữ cái hoặc giải ô chữ
   useEffect(() => {
     const isTimedPhase = phase === 'guessing_char' || phase === 'solving_puzzle';
     if (!isTimedPhase) return;
@@ -521,7 +412,7 @@ export default function MagicWheelGame({
         );
       } else if (chosenSeg.type === 'extra_turn') {
         setBannerText(
-          `${currentPlayer.name} quay vào ô +1 LƯỢT (+150đ mỗi ô mở + giữ lượt)! Gõ phím hoặc bấm chọn trong ${TURN_SECONDS}s.`
+          `${currentPlayer.name} quay vào ô +1 LƯỢT (+150đ mỗi ô mở + giữ lượt)! Gõ phím A–Z hoặc bấm chọn trong ${TURN_SECONDS}s.`
         );
       } else {
         setBannerText(
@@ -556,7 +447,7 @@ export default function MagicWheelGame({
       setPhase('round_solved');
       setBannerType('success');
       setBannerText(
-        `Chúc mừng ${contestants[solverIdx]?.name} đã giải xong ô chữ "${puzzle?.fullHanzi}" (+${bonusPts} điểm thưởng)!`
+        `Chúc mừng ${contestants[solverIdx]?.name} đã giải xong ô chữ "${puzzle?.fullHanzi}" (${puzzle?.pinyin}) (+${bonusPts} điểm thưởng)!`
       );
     },
     [awardPoints, contestants, puzzle]
@@ -605,7 +496,7 @@ export default function MagicWheelGame({
         setPhase('ready_spin');
         setBannerType('success');
         setBannerText(
-          `Có ${countMatched} ô chữ "${keyStr}"! ${activePlayer?.name} nhận +${earned} điểm và tiếp tục quay nón!`
+          `Có ${countMatched} chữ cái "${keyStr}"! ${activePlayer?.name} nhận +${earned} điểm và tiếp tục quay nón!`
         );
       } else {
         playSfx('wrong');
@@ -687,7 +578,7 @@ export default function MagicWheelGame({
     [advanceTurn, completePuzzleRound, contestants, phase, puzzle, turnIdx]
   );
 
-  // Lắng nghe bàn phím vật lý: gõ A-Z để mở ô chữ Pinyin, hoặc phím 1-4 / A-D để chọn đáp án giải ô chữ
+  // Lắng nghe bàn phím vật lý A-Z khi lật ô chữ Pinyin, hoặc A-D / 1-4 khi giải ô chữ
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.repeat) return;
@@ -740,17 +631,16 @@ export default function MagicWheelGame({
     loadRound(nextIdx, nextTurn, contestants);
   };
 
-  // MÀN HÌNH 1: THIẾT LẬP
   if (phase === 'setup') {
     return (
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-indigo-100 shadow-sm space-y-6">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-indigo-600">
             <Disc className="w-4 h-4 text-amber-500" />
-            <span>Sân khấu trình chiếu • Chiếc Nón Kỳ Diệu</span>
+            <span>Sân khấu trình chiếu • Chiếc Nón Kỳ Diệu (Ô chữ Pinyin)</span>
           </div>
           <h2 className="text-2xl font-black text-indigo-950">
-            Thiết lập thí sinh &amp; loại ô chữ
+            Thiết lập thí sinh tham gia
           </h2>
           <p className="text-sm text-slate-500">
             Giáo viên điều khiển trên máy chiếu. Hỗ trợ gõ trực tiếp phím <strong>A–Z</strong> trên bàn phím và tự đổi lượt sau <strong>{TURN_SECONDS}s</strong> nếu hết giờ.
@@ -797,40 +687,6 @@ export default function MagicWheelGame({
           </button>
         </div>
 
-        {/* Chọn chế độ ô chữ Pinyin hoặc Chữ Hán */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={() => setPuzzleMode('pinyin')}
-            className={`p-3.5 rounded-2xl border-2 text-left transition cursor-pointer ${
-              puzzleMode === 'pinyin'
-                ? 'bg-sky-50 border-sky-500 text-sky-950'
-                : 'bg-white border-slate-200 text-slate-700'
-            }`}
-          >
-            <div className="font-extrabold text-sm">Ô chữ Pinyin (Gõ phím A–Z hoặc click)</div>
-            <div className="text-xs text-slate-500 mt-0.5">
-              Lấy từ kho từ vựng, gợi ý nghĩa &amp; Emoji, mở từng chữ cái Pinyin
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setPuzzleMode('hanzi')}
-            className={`p-3.5 rounded-2xl border-2 text-left transition cursor-pointer ${
-              puzzleMode === 'hanzi'
-                ? 'bg-amber-50 border-amber-500 text-amber-950'
-                : 'bg-white border-slate-200 text-slate-700'
-            }`}
-          >
-            <div className="font-extrabold text-sm">Ô chữ Hán (Câu / Cụm từ)</div>
-            <div className="text-xs text-slate-500 mt-0.5">
-              Lấy từ kho câu, mở từng chữ Hán trên bảng chữ gợi ý
-            </div>
-          </button>
-        </div>
-
-        {/* Danh sách tên thí sinh */}
         {setupMode === 'pvp' ? (
           <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-3">
             <div className="flex items-center justify-between">
@@ -912,7 +768,6 @@ export default function MagicWheelGame({
     );
   }
 
-  // MÀN HÌNH 2: TỔNG KẾT
   if (phase === 'finished') {
     const sorted = [...contestants].sort((a, b) => b.score - a.score);
     const winner = sorted[0];
@@ -984,7 +839,7 @@ export default function MagicWheelGame({
             onClick={() => setPhase('setup')}
             className="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold transition cursor-pointer"
           >
-            Đổi thí sinh / chế độ
+            Đổi thí sinh
           </button>
 
           {typeof onChooseOtherMode === 'function' && (
@@ -1001,14 +856,12 @@ export default function MagicWheelGame({
     );
   }
 
-  // MÀN HÌNH 3: SÂN KHẤU CHIẾC NÓN KỲ DIỆU
   const activePlayer = contestants[turnIdx];
   const sliceDeg = 360 / WHEEL_SEGMENTS.length;
   const isTimedPhase = phase === 'guessing_char' || phase === 'solving_puzzle';
 
   return (
     <div className="bg-white rounded-3xl p-5 sm:p-7 border border-indigo-100 shadow-sm space-y-5">
-      {/* Thanh điều khiển trên cùng */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-indigo-600">
           <Sparkles className="w-4 h-4 text-amber-500" />
@@ -1051,7 +904,6 @@ export default function MagicWheelGame({
         </div>
       </div>
 
-      {/* Bảng điểm thí sinh */}
       <div
         className={`grid gap-3 ${
           contestants.length === 1
@@ -1090,7 +942,6 @@ export default function MagicWheelGame({
         })}
       </div>
 
-      {/* Thông báo trạng thái */}
       {bannerText && (
         <div
           className={`rounded-2xl px-4 py-3 text-sm font-bold border ${
@@ -1107,12 +958,9 @@ export default function MagicWheelGame({
         </div>
       )}
 
-      {/* Bố cục sân khấu 2 cột: Chiếc nón bên trái, Ô chữ bên phải */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Cột trái: Vòng quay nón */}
         <div className="lg:col-span-5 rounded-3xl bg-slate-50 border border-slate-200/80 p-5 flex flex-col items-center space-y-4">
           <div className="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center">
-            {/* Kim chỉ trên đỉnh */}
             <div className="absolute -top-2 z-20 w-0 h-0 border-l-[12px] border-l-transparent border-r-[12px] border-r-transparent border-t-[22px] border-t-amber-500 drop-shadow" />
 
             <div
@@ -1176,13 +1024,11 @@ export default function MagicWheelGame({
               ? 'ĐANG QUAY...'
               : phase === 'ready_spin'
                 ? `QUAY NÓN (${activePlayer?.name})`
-                : 'HÃY CHỌN Ô CHỮ BÊN PHẢI'}
+                : 'HÃY CHỌN CHỮ CÁI BÊN PHẢI'}
           </button>
         </div>
 
-        {/* Cột phải: Gợi ý, dãy ô chữ & phím lật ô */}
         <div className="lg:col-span-7 space-y-4">
-          {/* Thẻ gợi ý */}
           <div className="rounded-2xl bg-linear-to-r from-indigo-50 via-sky-50 to-amber-50 border border-indigo-100 p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="text-3xl">{puzzle?.emoji}</span>
@@ -1195,8 +1041,8 @@ export default function MagicWheelGame({
                 </div>
                 {phase === 'round_solved' && (
                   <div className="text-sm font-extrabold text-emerald-700 mt-0.5">
-                    Đáp án: {puzzle?.fullHanzi}{' '}
-                    {!hidePinyin && puzzle?.pinyin ? `(${puzzle.pinyin})` : ''}
+                    Đáp án: {puzzle?.fullHanzi}
+                    {!hidePinyin && puzzle?.pinyin ? ` (${puzzle.pinyin})` : ''}
                   </div>
                 )}
               </div>
@@ -1227,7 +1073,6 @@ export default function MagicWheelGame({
             </div>
           </div>
 
-          {/* Hàng ô chữ bí mật */}
           <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-center gap-2">
               {puzzle?.slots.map((slot) => (
@@ -1245,11 +1090,10 @@ export default function MagicWheelGame({
             </div>
           </div>
 
-          {/* Chế độ đang chọn đáp án để giải nhanh ô chữ */}
           {phase === 'solving_puzzle' && (
             <div className="rounded-2xl bg-amber-50/80 border-2 border-amber-300 p-4 space-y-3">
               <div className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
-                Chọn đáp án đúng để giải ô chữ cho {activePlayer?.name} (bấm A/B/C/D hoặc 1–4)
+                Chọn 1 trong 4 đáp án chữ Hán cho {activePlayer?.name} (bấm A/B/C/D hoặc 1–4)
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {puzzle?.solveOptions.map((opt, idx) => (
@@ -1264,12 +1108,12 @@ export default function MagicWheelGame({
                         {OPTION_LABELS[idx]}
                       </span>
                       <div className="min-w-0">
-                        <div className="text-base font-black text-indigo-950 truncate">
+                        <div className="text-lg font-black text-indigo-950 truncate">
                           {opt.mainText}
                         </div>
-                        {!hidePinyin && opt.subText && (
-                          <div className="text-[11px] font-semibold text-slate-500 truncate">
-                            {opt.subText}
+                        {!hidePinyin && opt.pinyinText && (
+                          <div className="text-xs font-bold text-sky-700 truncate">
+                            {opt.pinyinText}
                           </div>
                         )}
                       </div>
@@ -1280,22 +1124,13 @@ export default function MagicWheelGame({
             </div>
           )}
 
-          {/* Bảng chữ cái A–Z hoặc bảng chữ Hán để lật ô */}
           {phase !== 'round_solved' && phase !== 'solving_puzzle' && (
             <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-2.5">
               <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                {puzzle?.mode === 'hanzi'
-                  ? 'Bảng chữ Hán gợi ý (bấm chữ học sinh chọn)'
-                  : 'Bảng chữ cái Pinyin A–Z (gõ phím A–Z trên bàn phím hoặc bấm chọn)'}
+                Bảng chữ cái Pinyin A–Z (gõ phím A–Z trên bàn phím hoặc bấm chọn)
               </div>
 
-              <div
-                className={`grid gap-1.5 ${
-                  puzzle?.mode === 'hanzi'
-                    ? 'grid-cols-4 sm:grid-cols-6'
-                    : 'grid-cols-7 sm:grid-cols-9'
-                }`}
-              >
+              <div className="grid grid-cols-7 sm:grid-cols-9 gap-1.5">
                 {puzzle?.tileChoices.map((k) => {
                   const isGood = guessedKeys.includes(k);
                   const isBad = wrongGuessedKeys.includes(k);
@@ -1331,7 +1166,6 @@ export default function MagicWheelGame({
             </div>
           )}
 
-          {/* Nút sang vòng kế tiếp */}
           {phase === 'round_solved' && (
             <div className="flex justify-end">
               <button
