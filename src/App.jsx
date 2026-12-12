@@ -29,6 +29,7 @@ import {
   Image as ImageIcon,
   Radar,
   KeyRound,
+  Scale,
 } from 'lucide-react';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { INITIAL_SENTENCES } from './data/sentenceData';
@@ -64,6 +65,7 @@ import MagicWheelGame from './components/MagicWheelGame';
 import PictureGuessGame from './components/PictureGuessGame';
 import RadicalRadarGame from './components/RadicalRadarGame';
 import PinyinCipherGame from './components/PinyinCipherGame';
+import ToneTugGame from './components/ToneTugGame';
 import VocabManagerTab from './components/VocabManagerTab';
 
 const STORAGE_KEY = 'baolinguo_kids_vocab_v1';
@@ -122,6 +124,12 @@ const GAME_GROUPS = [
         label: 'Nghe & Xếp Câu',
         desc: 'Nghe câu mẫu rồi ghép từ',
         icon: Ear,
+      },
+      {
+        mode: 'tone_tug',
+        label: 'Kéo Co Thanh Điệu & Nghĩa',
+        desc: '2 đội / đấu Máy kéo dây qua thanh điệu & nghĩa từ',
+        icon: Scale,
       },
     ],
   },
@@ -962,6 +970,18 @@ export default function App() {
                 sentenceList={unseenSentencePool}
                 questionLimit={
                   gameConfig.questionLimits.pinyin_cipher ?? gameConfig.questionLimits.listen
+                }
+                onAddScore={(pts) => setScore((s) => s + pts)}
+                onChooseOtherMode={() => handleSelectMode('listen')}
+              />
+            )}
+            {gameMode === 'tone_tug' && (
+              <ToneTugGame
+                key={`tone-tug-${roundNonce}`}
+                vocabPool={unseenVocabPool}
+                allVocab={vocabList}
+                questionLimit={
+                  gameConfig.questionLimits.tone_tug ?? gameConfig.questionLimits.listen
                 }
                 onAddScore={(pts) => setScore((s) => s + pts)}
                 onChooseOtherMode={() => handleSelectMode('listen')}

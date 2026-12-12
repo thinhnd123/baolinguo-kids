@@ -18,6 +18,7 @@ export const DEFAULT_GAME_CONFIG = {
     picture_guess: 8,
     radical_radar: 8,
     pinyin_cipher: 8,
+    tone_tug: 10,
   },
   presetOptions: [5, 10, 15, 20],
   allowRepeatIfShort: true,
