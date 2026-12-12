@@ -19,6 +19,7 @@ export const DEFAULT_GAME_CONFIG = {
     radical_radar: 8,
     pinyin_cipher: 8,
     tone_tug: 10,
+    category_blitz: 8,
   },
   presetOptions: [5, 10, 15, 20],
   allowRepeatIfShort: true,

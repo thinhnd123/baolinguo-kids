@@ -30,6 +30,7 @@ import {
   Radar,
   KeyRound,
   Scale,
+  Layers,
 } from 'lucide-react';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { INITIAL_SENTENCES } from './data/sentenceData';
@@ -66,6 +67,7 @@ import PictureGuessGame from './components/PictureGuessGame';
 import RadicalRadarGame from './components/RadicalRadarGame';
 import PinyinCipherGame from './components/PinyinCipherGame';
 import ToneTugGame from './components/ToneTugGame';
+import CategoryBlitzGame from './components/CategoryBlitzGame';
 import VocabManagerTab from './components/VocabManagerTab';
 
 const STORAGE_KEY = 'baolinguo_kids_vocab_v1';
@@ -192,6 +194,12 @@ const GAME_GROUPS = [
         label: 'Giải Mã Pinyin Dính Liền',
         desc: 'Tách chuỗi Pinyin viết liền thành âm tiết chuẩn',
         icon: KeyRound,
+      },
+      {
+        mode: 'category_blitz',
+        label: 'Truy Tìm Đúng Nhóm Từ',
+        desc: 'Lọc các từ vựng thuộc đúng chủ đề mục tiêu',
+        icon: Layers,
       },
 
     ],
@@ -982,6 +990,18 @@ export default function App() {
                 allVocab={vocabList}
                 questionLimit={
                   gameConfig.questionLimits.tone_tug ?? gameConfig.questionLimits.listen
+                }
+                onAddScore={(pts) => setScore((s) => s + pts)}
+                onChooseOtherMode={() => handleSelectMode('listen')}
+              />
+            )}
+            {gameMode === 'category_blitz' && (
+              <CategoryBlitzGame
+                key={`category-blitz-${roundNonce}`}
+                vocabPool={unseenVocabPool}
+                allVocab={vocabList}
+                questionLimit={
+                  gameConfig.questionLimits.category_blitz ?? gameConfig.questionLimits.listen
                 }
                 onAddScore={(pts) => setScore((s) => s + pts)}
                 onChooseOtherMode={() => handleSelectMode('listen')}
