@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Volume2, Eye, EyeOff, RotateCcw, PackageCheck, Flame, Truck } from 'lucide-react';
+import { Volume2, Eye, EyeOff, RotateCcw, PackageCheck, Flame, Truck, Gauge } from 'lucide-react';
 import { DEFAULT_GAME_CONFIG } from '../config/gameConfig';
 import { fireCelebration, shuffleArray } from '../utils/gameHelpers';
 import { playSfx, speakChinese } from '../utils/soundEffects';
@@ -7,7 +7,12 @@ import GameSummaryModal from './GameSummaryModal';
 
 const SLOT_COUNT = 5;
 const TICK_MS = 60;
-const STEP_PERCENT = 1.35;
+
+const SPEED_PRESETS = {
+  slow: { id: 'slow', label: 'Chậm', step: 0.65 },
+  normal: { id: 'normal', label: 'Vừa', step: 1.0 },
+  fast: { id: 'fast', label: 'Nhanh', step: 1.45 },
+};
 
 function buildQuestionQueue(vocabPool, allVocab, limit, allowRepeatIfShort) {
   const basePool =
@@ -67,6 +72,7 @@ export default function ConveyorExpressGame({
   const [beltItems, setBeltItems] = useState([]);
   const [statusMessage, setStatusMessage] = useState('');
   const [hidePinyin, setHidePinyin] = useState(false);
+  const [speedKey, setSpeedKey] = useState('slow'); // Mặc định chạy chậm cho dễ thao tác
   const [correctCount, setCorrectCount] = useState(0);
   const [sessionScore, setSessionScore] = useState(0);
   const [hitStreak, setHitStreak] = useState(0);
@@ -76,7 +82,12 @@ export default function ConveyorExpressGame({
   const timersRef = useRef([]);
   const loopRef = useRef(null);
   const spawnCounterRef = useRef(0);
+  const stepRef = useRef(SPEED_PRESETS.slow.step);
   const currentQuestion = questions[currentIndex] || null;
+
+  useEffect(() => {
+    stepRef.current = SPEED_PRESETS[speedKey]?.step ?? SPEED_PRESETS.slow.step;
+  }, [speedKey]);
 
   const clearAllTimers = useCallback(() => {
     if (loopRef.current) {
@@ -109,7 +120,7 @@ export default function ConveyorExpressGame({
       pinyin: chosen.pinyin,
       isTarget: Boolean(useTarget),
       positionX: -18,
-      status: 'moving', // 'moving' | 'hit' | 'miss'
+      status: 'moving',
     };
   }, []);
 
@@ -165,10 +176,11 @@ export default function ConveyorExpressGame({
     setBeltItems(initialCrates);
 
     loopRef.current = setInterval(() => {
+      const currentStep = stepRef.current;
       setBeltItems((prev) => {
         const moved = prev
           .map((item) =>
-            item.status === 'moving' ? { ...item, positionX: item.positionX + STEP_PERCENT } : item
+            item.status === 'moving' ? { ...item, positionX: item.positionX + currentStep } : item
           )
           .filter((item) => item.positionX <= 104);
 
@@ -179,7 +191,7 @@ export default function ConveyorExpressGame({
           100
         );
 
-        if (activeCount < SLOT_COUNT && leftmostX > 14) {
+        if (activeCount < SLOT_COUNT && leftmostX > 16) {
           moved.push(createBeltCrate(currentQuestion, distractors, !hasTargetOnBelt));
         }
 
@@ -312,6 +324,28 @@ export default function ConveyorExpressGame({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Bộ chỉnh tốc độ băng chuyền trực tiếp */}
+          <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <span className="inline-flex items-center gap-1 px-2 text-xs font-bold text-slate-600">
+              <Gauge className="w-3.5 h-3.5 text-indigo-600" />
+              <span>Tốc độ:</span>
+            </span>
+            {Object.values(SPEED_PRESETS).map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => setSpeedKey(preset.id)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  speedKey === preset.id
+                    ? 'bg-indigo-600 text-white shadow-2xs'
+                    : 'text-slate-700 hover:bg-white'
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
           <button
             type="button"
             onClick={() => setHidePinyin((prev) => !prev)}
@@ -373,10 +407,9 @@ export default function ConveyorExpressGame({
 
       {/* Băng chuyền chuyển động ngang */}
       <div className="relative h-56 sm:h-60 rounded-3xl bg-slate-900 border-2 border-slate-800 overflow-hidden select-none">
-        {/* Ray băng chuyền */}
         <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-4 bg-slate-700/90 border-y border-slate-600" />
         <div className="absolute inset-x-0 bottom-3 h-3 bg-amber-400/20 border-t border-dashed border-amber-300/40 flex items-center justify-between px-4 text-[10px] font-bold uppercase tracking-widest text-amber-200/70">
-          <span>Băng chuyền giao hàng</span>
+          <span>Băng chuyền giao hàng • {SPEED_PRESETS[speedKey]?.label}</span>
           <span>Chạm kiện hàng đúng</span>
         </div>
 
