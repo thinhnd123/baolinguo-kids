@@ -28,6 +28,7 @@ import {
   Disc,
   Image as ImageIcon,
   Radar,
+  KeyRound,
 } from 'lucide-react';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { INITIAL_SENTENCES } from './data/sentenceData';
@@ -62,6 +63,7 @@ import OlympiaPeakGame from './components/OlympiaPeakGame';
 import MagicWheelGame from './components/MagicWheelGame';
 import PictureGuessGame from './components/PictureGuessGame';
 import RadicalRadarGame from './components/RadicalRadarGame';
+import PinyinCipherGame from './components/PinyinCipherGame';
 import VocabManagerTab from './components/VocabManagerTab';
 
 const STORAGE_KEY = 'baolinguo_kids_vocab_v1';
@@ -177,7 +179,13 @@ const GAME_GROUPS = [
         desc: 'Tìm từ sai và chọn từ sửa đúng',
         icon: AlertTriangle,
       },
-      
+      {
+        mode: 'pinyin_cipher',
+        label: 'Giải Mã Pinyin Dính Liền',
+        desc: 'Tách chuỗi Pinyin viết liền thành âm tiết chuẩn',
+        icon: KeyRound,
+      },
+
     ],
   },
   {
@@ -941,6 +949,19 @@ export default function App() {
                 allVocab={vocabList}
                 questionLimit={
                   gameConfig.questionLimits.radical_radar ?? gameConfig.questionLimits.listen
+                }
+                onAddScore={(pts) => setScore((s) => s + pts)}
+                onChooseOtherMode={() => handleSelectMode('listen')}
+              />
+            )}
+            {gameMode === 'pinyin_cipher' && (
+              <PinyinCipherGame
+                key={`pinyin-cipher-${roundNonce}`}
+                vocabPool={unseenVocabPool}
+                allVocab={vocabList}
+                sentenceList={unseenSentencePool}
+                questionLimit={
+                  gameConfig.questionLimits.pinyin_cipher ?? gameConfig.questionLimits.listen
                 }
                 onAddScore={(pts) => setScore((s) => s + pts)}
                 onChooseOtherMode={() => handleSelectMode('listen')}

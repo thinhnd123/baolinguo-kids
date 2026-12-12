@@ -17,6 +17,7 @@ export const DEFAULT_GAME_CONFIG = {
     magic_wheel: 8,
     picture_guess: 8,
     radical_radar: 8,
+    pinyin_cipher: 8,
   },
   presetOptions: [5, 10, 15, 20],
   allowRepeatIfShort: true,
