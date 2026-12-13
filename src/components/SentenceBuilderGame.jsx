@@ -90,6 +90,7 @@ export default function SentenceBuilderGame({
 }) {
   const [showManager, setShowManager] = useState(false);
   const fileInputRef = useRef(null);
+  const prevSentenceListRef = useRef(sentenceList);
 
   const [selectedSentenceCat, setSelectedSentenceCat] = useState('Tất cả');
   const [sessionKey, setSessionKey] = useState(0);
@@ -107,6 +108,20 @@ export default function SentenceBuilderGame({
   const sentenceCategories = useMemo(() => {
     const unique = Array.from(new Set(sentenceList.map((s) => s.category || 'Chung')));
     return ['Tất cả', ...unique];
+  }, [sentenceList]);
+
+  useEffect(() => {
+    if (prevSentenceListRef.current === sentenceList) return;
+    prevSentenceListRef.current = sentenceList;
+
+    setSelectedSentenceCat('Tất cả');
+    setSentenceIdx(0);
+    setIsFinished(false);
+    setSessionScore(0);
+    setCorrectCount(0);
+    setStatus(null);
+    setShowHint(false);
+    setSessionKey((k) => k + 1);
   }, [sentenceList]);
 
   useEffect(() => {
@@ -131,7 +146,7 @@ export default function SentenceBuilderGame({
   const prepareSentence = (sentence) => {
     if (!sentence || !Array.isArray(sentence.tokens) || !sentence.tokens.length) return;
     const indexedTokens = sentence.tokens.map((tok, idx) => ({
-      uid: `${sentence.id}-${sentenceIdx}-${idx}`,
+      uid: `${sentence.id}-${sessionKey}-${sentenceIdx}-${idx}`,
       orderIndex: idx,
       hanzi: tok.hanzi,
       pinyin: tok.pinyin || '',
@@ -173,14 +188,14 @@ export default function SentenceBuilderGame({
         Pinyin: 'wǒ|xǐhuan|hē|niúnǎi',
         Nghĩa: 'Tôi thích uống sữa tươi.',
         Emoji: '🥛',
-        'Chủ đề': 'Đồ ăn',
+        'Chủ đề': 'Bài 1 - Đồ ăn',
       },
       {
         'Câu tiếng Trung': '小猫|在|椅子|上面',
         Pinyin: 'xiǎo māo|zài|yǐzi|shàngmiàn',
         Nghĩa: 'Con mèo ở trên chiếc ghế.',
         Emoji: '🐱',
-        'Chủ đề': 'Nâng cao',
+        'Chủ đề': 'Bài 2 - Nâng cao',
       },
     ];
 
@@ -208,9 +223,10 @@ export default function SentenceBuilderGame({
         'Hướng dẫn': 'Biểu tượng minh họa cho câu (mặc định: 💬).',
       },
       {
-        'Tên cột': 'Chủ đề',
+        'Tên cột': 'Chủ đề / Bài',
         'Bắt buộc': 'Không',
-        'Hướng dẫn': 'Nhóm chủ đề/cấp độ để lọc nhanh trong game (mặc định: Chung).',
+        'Hướng dẫn':
+          'Tên bài học hoặc chủ đề (VD: Bài 1, Chủ đề...). Hỗ trợ các tên cột: Chủ đề, Bài, Bài học.',
       },
     ];
 
@@ -278,7 +294,19 @@ export default function SentenceBuilderGame({
         const meaning = pickField(row, ['Nghĩa', 'Nghia', 'meaning', 'Meaning']);
         const rawPinyin = pickField(row, ['Pinyin', 'pinyin']);
         const emoji = pickField(row, ['Emoji', 'emoji']) || '💬';
-        const category = pickField(row, ['Chủ đề', 'Chu de', 'category', 'Category']) || 'Chung';
+        const category =
+          pickField(row, [
+            'Chủ đề',
+            'Chu de',
+            'Chủ đề / Bài',
+            'Chu de / Bai',
+            'Bài',
+            'Bai',
+            'Bài học',
+            'Bai hoc',
+            'category',
+            'Category',
+          ]) || 'Chung';
 
         if (!rawSentence || !meaning) return;
         const tokens = parseTokensFromExcel(rawSentence, rawPinyin);
@@ -297,10 +325,12 @@ export default function SentenceBuilderGame({
         onImportSentences(parsedSentences);
         setSelectedSentenceCat('Tất cả');
         setSentenceIdx(0);
+        setIsFinished(false);
+        setSessionKey((k) => k + 1);
         playSfx('correct');
         setExcelNotice({
           type: 'success',
-          text: `Đã nhập ${parsedSentences.length} câu từ "${file.name}" và lưu vào localStorage.`,
+          text: `Đã nhập ${parsedSentences.length} câu từ "${file.name}" và làm mới bộ lọc bài/chủ đề.`,
         });
       } else {
         playSfx('wrong');
@@ -438,10 +468,15 @@ export default function SentenceBuilderGame({
       {/* Thanh Nhập/Xuất/Tải mẫu Excel câu & chọn nhóm câu */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500">Nhóm câu:</span>
+          <span className="text-xs font-semibold text-slate-500">Bài / Chủ đề:</span>
           <select
             value={selectedSentenceCat}
-            onChange={(e) => setSelectedSentenceCat(e.target.value)}
+            onChange={(e) => {
+              setSelectedSentenceCat(e.target.value);
+              setSentenceIdx(0);
+              setIsFinished(false);
+              setSessionKey((k) => k + 1);
+            }}
             className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-medium bg-slate-50"
           >
             {sentenceCategories.map((cat) => (

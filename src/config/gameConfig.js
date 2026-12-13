@@ -21,7 +21,7 @@ export const DEFAULT_GAME_CONFIG = {
     tone_tug: 10,
     category_blitz: 8,
   },
-  presetOptions: [5, 10, 15, 20],
+  presetOptions: [5, 10, 15, 20, 30, 50, 100],
   allowRepeatIfShort: true,
 };
 
