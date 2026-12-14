@@ -31,6 +31,7 @@ import {
   KeyRound,
   Scale,
   Layers,
+  ShieldAlert,
 } from 'lucide-react';
 import { INITIAL_VOCAB } from './data/vocabData';
 import { INITIAL_SENTENCES } from './data/sentenceData';
@@ -68,6 +69,7 @@ import RadicalRadarGame from './components/RadicalRadarGame';
 import PinyinCipherGame from './components/PinyinCipherGame';
 import ToneTugGame from './components/ToneTugGame';
 import CategoryBlitzGame from './components/CategoryBlitzGame';
+import HomophoneTrapGame from './components/HomophoneTrapGame';
 import VocabManagerTab from './components/VocabManagerTab';
 
 const STORAGE_KEY = 'baolinguo_kids_vocab_v1';
@@ -132,6 +134,12 @@ const GAME_GROUPS = [
         label: 'Kéo Co Thanh Điệu & Nghĩa',
         desc: '2 đội / đấu Máy kéo dây qua thanh điệu & nghĩa từ',
         icon: Scale,
+      },
+      {
+        mode: 'homophone_trap',
+        label: 'Phá Bẫy Đồng Âm',
+        desc: 'Nhận diện đúng từ giữa các bẫy đồng âm & lệch thanh',
+        icon: ShieldAlert,
       },
     ],
   },
@@ -1036,6 +1044,18 @@ export default function App() {
                 allVocab={vocabList}
                 questionLimit={
                   gameConfig.questionLimits.category_blitz ?? gameConfig.questionLimits.listen
+                }
+                onAddScore={(pts) => setScore((s) => s + pts)}
+                onChooseOtherMode={() => handleSelectMode('listen')}
+              />
+            )}
+            {gameMode === 'homophone_trap' && (
+              <HomophoneTrapGame
+                key={`homophone-trap-${roundNonce}`}
+                vocabPool={unseenVocabPool}
+                allVocab={vocabList}
+                questionLimit={
+                  gameConfig.questionLimits.homophone_trap ?? gameConfig.questionLimits.listen
                 }
                 onAddScore={(pts) => setScore((s) => s + pts)}
                 onChooseOtherMode={() => handleSelectMode('listen')}
