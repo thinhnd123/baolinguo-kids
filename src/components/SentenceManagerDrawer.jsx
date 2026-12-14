@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Volume2,
   Plus,
@@ -8,8 +8,14 @@ import {
   X,
   RotateCcw,
   Search,
+  Filter,
 } from 'lucide-react';
 import { speakChinese, playSfx } from '../utils/soundEffects';
+
+function normalizeCategory(rawCat) {
+  const val = String(rawCat ?? '').trim();
+  return val || 'Chung';
+}
 
 function parsePipeTokens(rawHanzi, rawPinyin) {
   const hanziParts = rawHanzi.includes('|')
@@ -37,6 +43,7 @@ export default function SentenceManagerDrawer({
   onClose,
 }) {
   const [searchText, setSearchText] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('Tất cả');
   const [editingId, setEditingId] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
@@ -56,14 +63,47 @@ export default function SentenceManagerDrawer({
     category: 'Chung',
   });
 
+  const normalizedSentences = useMemo(() => {
+    return (sentenceList || []).map((item) => ({
+      ...item,
+      category: normalizeCategory(item.category),
+    }));
+  }, [sentenceList]);
+
+  const categoryCounts = useMemo(() => {
+    const map = new Map();
+    for (const item of normalizedSentences) {
+      map.set(item.category, (map.get(item.category) || 0) + 1);
+    }
+    return map;
+  }, [normalizedSentences]);
+
+  const categoryOptions = useMemo(() => {
+    const unique = Array.from(categoryCounts.keys());
+    return ['Tất cả', ...unique];
+  }, [categoryCounts]);
+
+  useEffect(() => {
+    if (!categoryOptions.includes(selectedCategory)) {
+      setSelectedCategory('Tất cả');
+    }
+  }, [categoryOptions, selectedCategory]);
+
   const filteredSentences = useMemo(() => {
     const q = searchText.trim().toLowerCase();
-    if (!q) return sentenceList;
-    return sentenceList.filter((item) => {
+
+    return normalizedSentences.filter((item) => {
+      if (selectedCategory !== 'Tất cả' && item.category !== selectedCategory) {
+        return false;
+      }
+
+      if (!q) return true;
+
       const fullHanzi = (item.tokens || []).map((t) => t.hanzi).join('').toLowerCase();
       const fullPinyin = (item.tokens || []).map((t) => t.pinyin || '').join(' ').toLowerCase();
       const meaning = (item.meaning || '').toLowerCase();
-      const cat = (item.category || '').toLowerCase();
+      const cat = item.category.toLowerCase();
+
       return (
         fullHanzi.includes(q) ||
         fullPinyin.includes(q) ||
@@ -71,7 +111,7 @@ export default function SentenceManagerDrawer({
         cat.includes(q)
       );
     });
-  }, [sentenceList, searchText]);
+  }, [normalizedSentences, selectedCategory, searchText]);
 
   const handleCreateSentence = (e) => {
     e.preventDefault();
@@ -79,11 +119,13 @@ export default function SentenceManagerDrawer({
     const tokens = parsePipeTokens(formState.hanziPipe, formState.pinyinPipe);
     if (tokens.length < 2) return;
 
+    const cleanCat = normalizeCategory(formState.category);
+
     const newItem = {
       id: `sent-${Date.now()}`,
       meaning: formState.meaning.trim(),
       emoji: formState.emoji.trim() || '💬',
-      category: formState.category.trim() || 'Chung',
+      category: cleanCat,
       tokens,
     };
 
@@ -93,7 +135,7 @@ export default function SentenceManagerDrawer({
       pinyinPipe: '',
       meaning: '',
       emoji: '💬',
-      category: formState.category.trim() || 'Chung',
+      category: cleanCat,
     });
     playSfx('correct');
   };
@@ -106,7 +148,7 @@ export default function SentenceManagerDrawer({
       pinyinPipe: (item.tokens || []).map((t) => t.pinyin || '').join('|'),
       meaning: item.meaning || '',
       emoji: item.emoji || '💬',
-      category: item.category || 'Chung',
+      category: normalizeCategory(item.category),
     });
   };
 
@@ -120,7 +162,7 @@ export default function SentenceManagerDrawer({
       ...originalItem,
       meaning: editState.meaning.trim(),
       emoji: editState.emoji.trim() || '💬',
-      category: editState.category.trim() || 'Chung',
+      category: normalizeCategory(editState.category),
       tokens,
     };
 
@@ -140,13 +182,15 @@ export default function SentenceManagerDrawer({
     }
   };
 
+  const isFiltered = selectedCategory !== 'Tất cả' || searchText.trim() !== '';
+
   return (
     <div className="rounded-3xl bg-slate-50/90 border-2 border-indigo-200 p-5 sm:p-6 space-y-5">
       {/* Đầu trang quản lý câu */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-indigo-100">
         <div>
           <h3 className="text-base sm:text-lg font-extrabold text-indigo-950">
-            Quản lý danh sách câu ({sentenceList.length} câu)
+            Quản lý danh sách câu ({normalizedSentences.length} câu)
           </h3>
           <p className="text-xs text-slate-500">
             Dùng dấu <code className="px-1 rounded bg-white border">|</code> để tách từng khối từ cho bé ghép (VD: <code className="px-1 rounded bg-white border">我|喜欢|吃|苹果</code>).
@@ -211,7 +255,7 @@ export default function SentenceManagerDrawer({
             type="text"
             value={formState.category}
             onChange={(e) => setFormState({ ...formState, category: e.target.value })}
-            placeholder="Chủ đề"
+            placeholder="Bài / Chủ đề"
             className="flex-1 min-w-0 px-2.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm"
           />
         </div>
@@ -223,32 +267,73 @@ export default function SentenceManagerDrawer({
         </button>
       </form>
 
-      {/* Ô tìm kiếm câu */}
-      <div className="relative">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-        <input
-          type="text"
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-          placeholder="Tìm câu theo chữ Hán, Pinyin, nghĩa tiếng Việt hoặc chủ đề..."
-          className="w-full pl-9 pr-8 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm outline-none focus:border-indigo-400"
-        />
-        {searchText && (
-          <button
-            type="button"
-            onClick={() => setSearchText('')}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+      {/* Bộ lọc theo Bài / Chủ đề + Ô tìm kiếm câu */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600">
+            <Filter className="w-3.5 h-3.5 text-indigo-500" /> Bài / Chủ đề:
+          </span>
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-medium text-slate-700 outline-none focus:border-indigo-400"
           >
-            <X className="w-4 h-4" />
-          </button>
-        )}
+            {categoryOptions.map((cat) => {
+              const count =
+                cat === 'Tất cả' ? normalizedSentences.length : categoryCounts.get(cat) || 0;
+              return (
+                <option key={cat} value={cat}>
+                  {cat} ({count})
+                </option>
+              );
+            })}
+          </select>
+
+          <span className="text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-1 rounded-full">
+            {isFiltered
+              ? `Hiển thị ${filteredSentences.length} / ${normalizedSentences.length} câu`
+              : `Tổng cộng ${normalizedSentences.length} câu`}
+          </span>
+        </div>
+
+        <div className="relative flex-1 sm:max-w-md">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            placeholder="Tìm theo chữ Hán, Pinyin, nghĩa hoặc bài..."
+            className="w-full pl-9 pr-8 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm outline-none focus:border-indigo-400"
+          />
+          {searchText && (
+            <button
+              type="button"
+              onClick={() => setSearchText('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Danh sách các câu */}
       <div className="space-y-3 max-h-112 overflow-y-auto pr-1">
         {filteredSentences.length === 0 ? (
-          <div className="bg-white rounded-2xl p-6 text-center text-xs sm:text-sm text-slate-500 border border-slate-100">
-            Không tìm thấy câu phù hợp.
+          <div className="bg-white rounded-2xl p-6 text-center text-xs sm:text-sm text-slate-500 border border-slate-100 space-y-2">
+            <div>Không tìm thấy câu phù hợp với bộ lọc hiện tại.</div>
+            {isFiltered && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategory('Tất cả');
+                  setSearchText('');
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold cursor-pointer"
+              >
+                Xóa bộ lọc hiện tại
+              </button>
+            )}
           </div>
         ) : (
           filteredSentences.map((item, index) => {
@@ -309,7 +394,7 @@ export default function SentenceManagerDrawer({
                       type="text"
                       value={editState.category}
                       onChange={(e) => setEditState({ ...editState, category: e.target.value })}
-                      placeholder="Chủ đề"
+                      placeholder="Bài / Chủ đề"
                       className="sm:col-span-2 px-3 py-1.5 rounded-xl border border-indigo-200 text-sm"
                     />
                   </div>
@@ -347,7 +432,7 @@ export default function SentenceManagerDrawer({
                         {fullSentence}
                       </span>
                       <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
-                        {item.category || 'Chung'}
+                        {item.category}
                       </span>
                     </div>
                     <div className="text-xs sm:text-sm font-medium text-slate-700">

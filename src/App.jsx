@@ -429,9 +429,43 @@ export default function App() {
     setVocabList((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const handleImportSentences = (importedList) => {
-    setSentenceList(importedList);
-  };
+ const handleImportSentences = (importedList = []) => {
+  if (!Array.isArray(importedList) || importedList.length === 0) return;
+
+  setSentenceList((prev) => {
+    // So sánh cả mặt chữ Hán lẫn nghĩa để tránh lọc nhầm câu khác nghĩa
+    const existingPairs = new Set(
+      prev.map((item) => {
+        const hanzi = (item.tokens || [])
+          .map((t) => t.hanzi)
+          .join('')
+          .trim();
+        const meaning = (item.meaning || '').trim().toLowerCase();
+        return `${hanzi}__${meaning}`;
+      })
+    );
+
+    const uniqueAdditions = importedList.filter((item, index) => {
+      const hanzi = (item.tokens || [])
+        .map((t) => t.hanzi)
+        .join('')
+        .trim();
+      if (!hanzi) return false;
+
+      const meaning = (item.meaning || '').trim().toLowerCase();
+      const pairKey = `${hanzi}__${meaning}`;
+      if (existingPairs.has(pairKey)) return false;
+
+      existingPairs.add(pairKey);
+      // Đảm bảo id không bị trùng với câu cũ
+      item.id = item.id ? `${item.id}-${Date.now()}-${index}` : `sent-${Date.now()}-${index}`;
+      return true;
+    });
+
+    //console.log('[IMPORT] số câu mới thêm vào:', uniqueAdditions.length);
+    return [...prev, ...uniqueAdditions];
+  });
+};
 
   const handleAddSentence = (newItem) => {
     setSentenceList((prev) => [newItem, ...prev]);
