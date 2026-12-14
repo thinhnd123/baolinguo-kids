@@ -23,38 +23,253 @@ const ROUND_SECONDS = 20;
 const OPTION_LABELS = ['A', 'B', 'C', 'D'];
 
 const RADICAL_CATALOG = [
-  { char: '氵', name: 'Thủy (nước)', hint: 'Thường liên quan nước, chất lỏng' },
-  { char: '口', name: 'Khẩu (miệng)', hint: 'Thường liên quan lời nói, ăn uống' },
-  { char: '心', name: 'Tâm (tim)', hint: 'Thường liên quan cảm xúc, suy nghĩ' },
-  { char: '忄', name: 'Tâm đứng', hint: 'Biến thể của bộ Tâm ở bên trái' },
-  { char: '艹', name: 'Thảo (cỏ)', hint: 'Thường liên quan thực vật, hoa cỏ' },
-  { char: '木', name: 'Mộc (cây/gỗ)', hint: 'Thường liên quan cây cối, đồ gỗ' },
-  { char: '亻', name: 'Nhân đứng', hint: 'Biến thể của bộ Nhân, chỉ người/hành động' },
-  { char: '扌', name: 'Thủ gảy', hint: 'Thường liên quan thao tác tay' },
-  { char: '辶', name: 'Sước (đi lại)', hint: 'Thường liên quan di chuyển, đường đi' },
-  { char: '女', name: 'Nữ', hint: 'Thường liên quan nữ giới, tính chất' },
-  { char: '火', name: 'Hỏa (lửa)', hint: 'Thường liên quan lửa, nhiệt, ánh sáng' },
-  { char: '灬', name: 'Hỏa bốn chấm', hint: 'Biến thể của bộ Hỏa ở đáy chữ' },
-  { char: '土', name: 'Thổ (đất)', hint: 'Thường liên quan đất đai, vị trí, nền' },
-  { char: '日', name: 'Nhật (mặt trời/ngày)', hint: 'Thường liên quan thời gian, ánh sáng' },
-  { char: '月', name: 'Nguyệt (trăng/tháng)', hint: 'Thường liên quan thời gian hoặc cơ thể' },
-  { char: '言', name: 'Ngôn (lời nói)', hint: 'Thường liên quan ngôn ngữ, giao tiếp' },
-  { char: '讠', name: 'Ngôn giản thể', hint: 'Bộ Ngôn bên trái trong chữ giản thể' },
-  { char: '食', name: 'Thực (ăn uống)', hint: 'Thường liên quan đồ ăn, bữa ăn' },
-  { char: '饣', name: 'Thực giản thể', hint: 'Bộ Thực bên trái trong chữ giản thể' },
-  { char: '宀', name: 'Miên (mái nhà)', hint: 'Thường liên quan nhà cửa, không gian trong nhà' },
-  { char: '广', name: 'Nghiễm (mái hiên)', hint: 'Thường liên quan nơi chốn, kiến trúc' },
-  { char: '彳', name: 'Xích (bước đi)', hint: 'Thường liên quan bước chân, hành trình' },
-  { char: '目', name: 'Mục (mắt)', hint: 'Thường liên quan nhìn, ánh mắt' },
-  { char: '金', name: 'Kim (kim loại)', hint: 'Kim loại, tiền bạc, đồ vật cứng' },
-  { char: '钅', name: 'Kim giản thể', hint: 'Bộ Kim bên trái trong chữ giản thể' },
-  { char: '糸', name: 'Mịch (tơ sợi)', hint: 'Sợi chỉ, lụa, sự liên kết' },
-  { char: '纟', name: 'Mịch giản thể', hint: 'Bộ Mịch bên trái trong chữ giản thể' },
+  // 1 nét (6 bộ)
+  { char: '一', name: 'Nhất (1 nét)', hint: 'Một, số một, thống nhất' },
+  { char: '丨', name: 'Cổn (nét sổ)', hint: 'Nét sổ thẳng, thông suốt' },
+  { char: '丶', name: 'Chủ (chấm)', hint: 'Dấu chấm, điểm nhấn' },
+  { char: '丿', name: 'Phiệt (nét xiên trái)', hint: 'Nét xiên sang trái' },
+  { char: '乙', name: 'Ất', hint: 'Can Ất, uốn cong' },
+  { char: '亅', name: 'Quyết (nét móc)', hint: 'Nét sổ có móc' },
+
+  // 2 nét (23 bộ)
+  { char: '二', name: 'Nhị (số hai)', hint: 'Hai, số hai, đôi' },
+  { char: '亠', name: 'Đầu', hint: 'Phần đầu, đỉnh trên' },
+  { char: '人', name: 'Nhân (người)', hint: 'Con người, nhân loại' },
+  { char: '儿', name: 'Nhi (chân người)', hint: 'Biến thể chân người, trẻ nhỏ' },
+  { char: '入', name: 'Nhập (vào)', hint: 'Đi vào, tiếp nhận' },
+  { char: '八', name: 'Bát (tám / chia tách)', hint: 'Số tám, phân chia, tách ra' },
+  { char: '冂', name: 'Quynh (vùng biên)', hint: 'Vành ngoài, khu vực, biên giới' },
+  { char: '冖', name: 'Mịch (trùm lên)', hint: 'Che phủ, trùm lên trên' },
+  { char: '冫', name: 'Băng (nước đá)', hint: 'Liên quan băng giá, lạnh' },
+  { char: '几', name: 'Kỷ (ghế đẩu)', hint: 'Chiếc ghế nhỏ, gần' },
+  { char: '凵', name: 'Khảm (há miệng / hố)', hint: 'Miệng mở, hố trũng' },
+  { char: '刀', name: 'Đao (con dao)', hint: 'Dao, kiếm, cắt gọt' },
+  { char: '力', name: 'Lực (sức mạnh)', hint: 'Sức lực, năng lượng, cố gắng' },
+  { char: '勹', name: 'Bao (bao bọc)', hint: 'Ôm gọn, bao bọc' },
+  { char: '匕', name: 'Chủy (thìa / dao găm)', hint: 'Cái thìa, mũi nhọn' },
+  { char: '匚', name: 'Phương (hòm đựng)', hint: 'Cái hộp, khung chứa' },
+  { char: '匸', name: 'Hệ (che giấu)', hint: 'Che giấu, ẩn khuất' },
+  { char: '十', name: 'Thập (số mười)', hint: 'Số mười, đầy đủ, giao nhau' },
+  { char: '卜', name: 'Bốc (xem bói)', hint: 'Chiêm bốc, dự đoán' },
+  { char: '卩', name: 'Tiết (đốt tre / ấn tín)', hint: 'Khớp nối, đốt tre, phù hiệu' },
+  { char: '厂', name: 'Hán (sườn núi / vách đá)', hint: 'Mái hiên, vách đá, nhà xưởng' },
+  { char: '厶', name: 'Tư (riêng tư)', hint: 'Riêng tư, tự mình' },
+  { char: '又', name: 'Hựu (lại nữa / tay phải)', hint: 'Lặp lại, bàn tay phải' },
+
+  // 3 nét (31 bộ)
+  { char: '口', name: 'Khẩu (miệng)', hint: 'Miệng, lời nói, ăn uống' },
+  { char: '囗', name: 'Vi (vây quanh)', hint: 'Bao quanh, ranh giới, quốc gia' },
+  { char: '土', name: 'Thổ (đất)', hint: 'Đất đai, thổ nhưỡng, nền tảng' },
+  { char: '士', name: 'Sĩ (kẻ sĩ)', hint: 'Học giả, người có học, chức vụ' },
+  { char: '夂', name: 'Truy (đi chậm)', hint: 'Bước chân đi tới' },
+  { char: '夊', name: 'Tuy (đi chậm chạp)', hint: 'Bước đi chậm rãi' },
+  { char: '夕', name: 'Tịch (chiều tối)', hint: 'Buổi chiều, hoàng hôn, đêm' },
+  { char: '大', name: 'Đại (to lớn)', hint: 'To lớn, vĩ đại, trưởng thành' },
+  { char: '女', name: 'Nữ (phụ nữ)', hint: 'Nữ giới, phái nữ, tính chất' },
   { char: '子', name: 'Tử (con)', hint: 'Con cái, hạt giống, mầm non' },
-  { char: '马', name: 'Mã (ngựa)', hint: 'Loài ngựa, gắn với tốc độ/sức kéo' },
-  { char: '门', name: 'Môn (cửa)', hint: 'Cánh cửa, lối ra vào' },
-  { char: '手', name: 'Thủ (tay)', hint: 'Bàn tay, hành động cầm nắm' },
-  { char: '寸', name: 'Thốn', hint: 'Đơn vị đo lường, bàn tay/hành động' },
+  { char: '宀', name: 'Miên (mái nhà)', hint: 'Nhà cửa, không gian trong nhà' },
+  { char: '寸', name: 'Thốn (đơn vị đo)', hint: 'Đơn vị đo, bàn tay, chừng mực' },
+  { char: '小', name: 'Tiểu (nhỏ bé)', hint: 'Nhỏ, bé, ít' },
+  { char: '尢', name: 'Uông (yếu ớt / khập khiễng)', hint: 'Khập khiễng, yếu đuối' },
+  { char: '尸', name: 'Thi (tư thế nằm / thân thể)', hint: 'Tư thế cơ thể, nơi trú ngụ' },
+  { char: '屮', name: 'Triệt (mầm cây)', hint: 'Cây non mới nhú' },
+  { char: '山', name: 'Sơn (núi)', hint: 'Núi non, đồi núi' },
+  { char: '巛', name: 'Xuyên (sông ngòi)', hint: 'Dòng sông, dòng chảy' },
+  { char: '工', name: 'Công (thợ / công việc)', hint: 'Công việc, chế tác, kỹ thuật' },
+  { char: '己', name: 'Kỷ (bản thân)', hint: 'Chính mình, bản thân' },
+  { char: '巾', name: 'Cân (khăn)', hint: 'Khăn, vải vóc' },
+  { char: '干', name: 'Can (can thiệp / khô ráo)', hint: 'Can thiệp, thân cây, khô' },
+  { char: '幺', name: 'Yêu (nhỏ nhắn / tơ nhỏ)', hint: 'Nhỏ bé, mảnh mai' },
+  { char: '广', name: 'Nghiễm (mái nhà rộng)', hint: 'Mái hiên rộng, nơi chốn' },
+  { char: '廴', name: 'Dẫn (bước dài)', hint: 'Bước đi dài, kéo dài' },
+  { char: '廾', name: 'Củng (chắp hai tay)', hint: 'Hai tay nâng lên, chắp tay' },
+  { char: '弋', name: 'Dặc (cọc / bắn tên)', hint: 'Cọc gỗ, mũi tên' },
+  { char: '弓', name: 'Cung (cây cung)', hint: 'Cung tên, cong như cánh cung' },
+  { char: '彐', name: 'Ký (đầu nhím)', hint: 'Mõm thú, đầu nhím' },
+  { char: '彡', name: 'Sam (lông / râu / nét phẩy)', hint: 'Lông, tia sáng, hoa văn' },
+  { char: '彳', name: 'Xích (bước chân nhỏ)', hint: 'Bước đi, đường sá, hành động' },
+
+  // 4 nét (34 bộ)
+  { char: '心', name: 'Tâm (tim / lòng)', hint: 'Trái tim, tâm trí, cảm xúc' },
+  { char: '戈', name: 'Qua (cây kích)', hint: 'Vũ khí cổ, chiến đấu' },
+  { char: '戶', name: 'Hộ (cửa một cánh)', hint: 'Cửa nhà, hộ gia đình' },
+  { char: '手', name: 'Thủ (tay)', hint: 'Bàn tay, thao tác, cầm nắm' },
+  { char: '支', name: 'Chi (cành nhánh)', hint: 'Cành cây, chi nhánh, nâng đỡ' },
+  { char: '攴', name: 'Phộc (gõ nhẹ)', hint: 'Gõ, đánh nhẹ, tác động' },
+  { char: '文', name: 'Văn (chữ viết / văn hóa)', hint: 'Văn tự, văn hóa, hoa văn' },
+  { char: '斗', name: 'Đẩu (cái đấu đong)', hint: 'Cái đấu, chòm sao Bắc Đẩu' },
+  { char: '斤', name: 'Cân (cái rìu / cân)', hint: 'Cái rìu, đơn vị cân nặng' },
+  { char: '方', name: 'Phương (vuông / phương hướng)', hint: 'Phương hướng, cách thức, vuông vức' },
+  { char: '无', name: 'Vô (không có)', hint: 'Không, trống rỗng' },
+  { char: '日', name: 'Nhật (mặt trời / ngày)', hint: 'Mặt trời, ngày, thời gian' },
+  { char: '曰', name: 'Viết (nói rằng)', hint: 'Nói, bàn luận' },
+  { char: '月', name: 'Nguyệt (mặt trăng / tháng)', hint: 'Mặt trăng, tháng, cơ thể' },
+  { char: '木', name: 'Mộc (cây gỗ)', hint: 'Cây cối, gỗ, thực vật' },
+  { char: '欠', name: 'Khiếm (thiếu hụt / ngáp)', hint: 'Thiếu, nợ, thở ra/ngáp' },
+  { char: '止', name: 'Chỉ (dừng lại)', hint: 'Dừng lại, bàn chân, ngăn chặn' },
+  { char: '歹', name: 'Đãi (xấu xa / xương tàn)', hint: 'Điều ác, tàn hại, xương cốt' },
+  { char: '殳', name: 'Thù (binh khí dài)', hint: 'Cây gậy, binh khí' },
+  { char: '毋', name: 'Vô (chớ / không)', hint: 'Không, chớ, cấm đoán' },
+  { char: '比', name: 'Tỷ (so sánh)', hint: 'So sánh, sánh đôi' },
+  { char: '毛', name: 'Mao (lông)', hint: 'Lông thú, lông vũ, tơ mảnh' },
+  { char: '氏', name: 'Thị (họ / dòng dõi)', hint: 'Họ tộc, danh xưng' },
+  { char: '气', name: 'Khí (hơi khí)', hint: 'Không khí, khí lực, hơi thở' },
+  { char: '水', name: 'Thủy (nước)', hint: 'Nước, chất lỏng, sông biển' },
+  { char: '火', name: 'Hỏa (lửa)', hint: 'Lửa, nhiệt độ, ánh sáng' },
+  { char: '爪', name: 'Trảo (móng vuốt)', hint: 'Móng vuốt, bàn tay vươn xuống' },
+  { char: '父', name: 'Phụ (cha)', hint: 'Người cha, bậc tiền bối' },
+  { char: '爻', name: 'Hào (quẻ dịch)', hint: 'Nét hào trong kinh Dịch' },
+  { char: '爿', name: 'Tường (mảnh gỗ / nửa mảnh)', hint: 'Mảnh gỗ chẻ dọc' },
+  { char: '片', name: 'Phiến (mảnh / tấm)', hint: 'Miếng, tấm, mảnh mỏng' },
+  { char: '牙', name: 'Nha (răng)', hint: 'Răng, răng nanh' },
+  { char: '牛', name: 'Ngưu (trâu / bò)', hint: 'Trâu bò, gia súc' },
+  { char: '犬', name: 'Khuyển (chó)', hint: 'Loài chó, động vật' },
+
+  // 5 nét (23 bộ)
+  { char: '玄', name: 'Huyền (màu đen huyền bí)', hint: 'Sâu thẳm, huyền bí, màu sẫm' },
+  { char: '玉', name: 'Ngọc (viên ngọc)', hint: 'Ngọc quý, đá quý' },
+  { char: '瓜', name: 'Qua (dưa)', hint: 'Các loại dưa, quả dây leo' },
+  { char: '瓦', name: 'Ngõa (ngói)', hint: 'Ngói lợp, gốm ngói' },
+  { char: '甘', name: 'Cam (ngọt)', hint: 'Vị ngọt, cam tâm' },
+  { char: '生', name: 'Sinh (sinh ra / sống)', hint: 'Sinh sôi, sự sống, tươi mới' },
+  { char: '用', name: 'Dụng (sử dụng)', hint: 'Dùng, sử dụng, công dụng' },
+  { char: '田', name: 'Điền (ruộng)', hint: 'Ruộng đất, đồng ruộng, ô vuông' },
+  { char: '疋', name: 'Thất (cuộn vải / chân)', hint: 'Đơn vị vải, bước chân' },
+  { char: '疒', name: 'Nạch (bệnh tật)', hint: 'Liên quan bệnh tật, thân thể đau yếu' },
+  { char: '癶', name: 'Bát (đạp chân / tách ra)', hint: 'Hai chân bước đi, tách rời' },
+  { char: '白', name: 'Bạch (màu trắng)', hint: 'Màu trắng, rõ ràng, sáng tỏ' },
+  { char: '皮', name: 'Bì (da)', hint: 'Làn da, vỏ ngoài' },
+  { char: '皿', name: 'Mãnh (bát đĩa / đồ đựng)', hint: 'Chén bát, đồ đựng thức ăn' },
+  { char: '目', name: 'Mục (mắt)', hint: 'Con mắt, nhìn ngắm, hạng mục' },
+  { char: '矛', name: 'Mâu (cây giáo)', hint: 'Ngọn giáo, mâu thuẫn' },
+  { char: '矢', name: 'Thỉ (mũi tên)', hint: 'Mũi tên, thẳng tắp' },
+  { char: '石', name: 'Thạch (đá)', hint: 'Hòn đá, khoáng vật, cứng rắn' },
+  { char: '示', name: 'Thị (chỉ thị / thần linh)', hint: 'Biểu thị, tế lễ, tín ngưỡng' },
+  { char: '禸', name: 'Nhựu (dấu chân thú)', hint: 'Dấu chân dã thú' },
+  { char: '禾', name: 'Hòa (cây lúa)', hint: 'Lúa mạch, ngũ cốc, nông nghiệp' },
+  { char: '穴', name: 'Huyệt (hang động)', hint: 'Hang, hốc, lỗ trống' },
+  { char: '立', name: 'Lập (đứng)', hint: 'Đứng thẳng, thành lập' },
+
+  // 6 nét (29 bộ)
+  { char: '竹', name: 'Trúc (cây tre)', hint: 'Tre trúc, vật làm từ tre' },
+  { char: '米', name: 'Mễ (hạt gạo)', hint: 'Gạo, lương thực, hạt nhỏ' },
+  { char: '糸', name: 'Mịch (tơ sợi)', hint: 'Sợi tơ, dây chỉ, sự kết nối' },
+  { char: '缶', name: 'Phẫu (đồ sành)', hint: 'Bình sành, chum vại' },
+  { char: '网', name: 'Võng (cái lưới)', hint: 'Lưới, mạng lưới' },
+  { char: '羊', name: 'Dương (con dê)', hint: 'Dê, cừu, điều tốt lành' },
+  { char: '羽', name: 'Vũ (lông vũ / cánh)', hint: 'Lông chim, cánh, bay lượn' },
+  { char: '老', name: 'Lão (già)', hint: 'Người lớn tuổi, lâu năm, kinh nghiệm' },
+  { char: '而', name: 'Nhi (mà / râu)', hint: 'Từ nối, râu quai nón' },
+  { char: '耒', name: 'Lỗi (cái cày)', hint: 'Nông cụ cày đất' },
+  { char: '耳', name: 'Nhĩ (tai)', hint: 'Đôi tai, lắng nghe' },
+  { char: '聿', name: 'Duật (cây bút)', hint: 'Bút viết, ghi chép' },
+  { char: '肉', name: 'Nhục (thịt)', hint: 'Thịt, cơ bắp, phần cơ thể' },
+  { char: '臣', name: 'Thần (bề tôi)', hint: 'Quan lại, bề tôi' },
+  { char: '自', name: 'Tự (tự mình)', hint: 'Tự thân, bắt nguồn từ' },
+  { char: '至', name: 'Chí (đến)', hint: 'Đi tới, đạt đến, tột cùng' },
+  { char: '臼', name: 'Cữu (cái cối)', hint: 'Cối giã gạo' },
+  { char: '舌', name: 'Thiệt (cái lưỡi)', hint: 'Lưỡi, lời nói, nếm vị' },
+  { char: '舛', name: 'Suyển (sai lệch / trái ngược)', hint: 'Trái ngược, sai lầm' },
+  { char: '舟', name: 'Chu (cái thuyền)', hint: 'Thuyền bè, đi lại trên nước' },
+  { char: '艮', name: 'Cấn (dừng lại / quẻ Cấn)', hint: 'Cứng rắn, dừng lại, quẻ Cấn' },
+  { char: '色', name: 'Sắc (màu sắc)', hint: 'Màu sắc, vẻ mặt, sắc thái' },
+  { char: '艸', name: 'Thảo (cỏ)', hint: 'Cỏ cây, hoa lá, thực vật' },
+  { char: '虍', name: 'Hổ (vằn vện / con hổ)', hint: 'Liên quan loài hổ, oai phong' },
+  { char: '虫', name: 'Trùng (sâu bọ / côn trùng)', hint: 'Côn trùng, sinh vật nhỏ' },
+  { char: '血', name: 'Huyết (máu)', hint: 'Máu huyết, huyết mạch' },
+  { char: '行', name: 'Hành (đi / hàng lối)', hint: 'Đi lại, hành động, hàng lối' },
+  { char: '衣', name: 'Y (áo / quần áo)', hint: 'Y phục, quần áo, che chở' },
+  { char: '襾', name: 'Á (che đậy)', hint: 'Che phủ phía trên' },
+
+  // 7 nét (20 bộ)
+  { char: '見', name: 'Kiến (nhìn thấy)', hint: 'Nhìn, thấy, gặp gỡ' },
+  { char: '角', name: 'Giác (sừng / góc)', hint: 'Sừng thú, góc cạnh' },
+  { char: '言', name: 'Ngôn (lời nói)', hint: 'Lời nói, ngôn ngữ, trao đổi' },
+  { char: '谷', name: 'Cốc (thung lũng)', hint: 'Khe núi, thung lũng' },
+  { char: '豆', name: 'Đậu (hạt đậu)', hint: 'Cây họ đậu, hạt đậu' },
+  { char: '豕', name: 'Thỉ (con lợn)', hint: 'Con lợn, gia súc' },
+  { char: '豸', name: 'Trãi (thú không chân / loài thú)', hint: 'Động vật có thân dài' },
+  { char: '貝', name: 'Bối (vỏ sò / tiền bạc)', hint: 'Vỏ sò, tài sản, tiền tệ' },
+  { char: '赤', name: 'Xích (màu đỏ)', hint: 'Màu đỏ, thuần khiết, chân thành' },
+  { char: '走', name: 'Tẩu (chạy / đi)', hint: 'Chạy, bước đi nhanh' },
+  { char: '足', name: 'Túc (chân / đủ)', hint: 'Bàn chân, đầy đủ' },
+  { char: '身', name: 'Thân (thân thể)', hint: 'Cơ thể, bản thân' },
+  { char: '車', name: 'Xa (xe cộ)', hint: 'Xe, phương tiện giao thông' },
+  { char: '辛', name: 'Tân (cay / vất vả)', hint: 'Vị cay, gian khổ, can Tân' },
+  { char: '辰', name: 'Thần (thời điểm / địa chi Thìn)', hint: 'Thời gian, canh giờ, rồng/Thìn' },
+  { char: '辵', name: 'Sước (đi lại)', hint: 'Di chuyển, đường đi, bước chân' },
+  { char: '邑', name: 'Ấp (vùng đất / thành ấp)', hint: 'Khu dân cư, địa danh' },
+  { char: '酉', name: 'Dậu (bình rượu / địa chi Dậu)', hint: 'Rượu, đồ uống lên men' },
+  { char: '釆', name: 'Biện (phân biệt)', hint: 'Phân loại, nhận biết' },
+  { char: '里', name: 'Lý (dặm / xóm làng)', hint: 'Xóm làng, đơn vị đo quãng đường' },
+
+  // 8 nét (9 bộ)
+  { char: '金', name: 'Kim (kim loại / vàng)', hint: 'Kim loại, vàng bạc, tiền' },
+  { char: '長', name: 'Trường (dài / lớn lên)', hint: 'Dài, trưởng thành, đứng đầu' },
+  { char: '門', name: 'Môn (cánh cửa)', hint: 'Cửa ra vào, cổng, môn học' },
+  { char: '阜', name: 'Phụ (gò đất)', hint: 'Gò đồi, địa hình cao' },
+  { char: '隶', name: 'Đãi (đuổi kịp / thuộc hạ)', hint: 'Bám theo, phụ thuộc' },
+  { char: '隹', name: 'Truy (chim đuôi ngắn)', hint: 'Các loài chim nhỏ' },
+  { char: '雨', name: 'Vũ (mưa)', hint: 'Mưa, hiện tượng thời tiết' },
+  { char: '青', name: 'Thanh (xanh biếc / non trẻ)', hint: 'Màu xanh cây/trời, tươi trẻ' },
+  { char: '非', name: 'Phi (không / sai)', hint: 'Phủ định, không phải' },
+
+  // 9 nét (11 bộ)
+  { char: '面', name: 'Diện (mặt / bề mặt)', hint: 'Gương mặt, bề mặt, mì' },
+  { char: '革', name: 'Cách (da thuộc / đổi mới)', hint: 'Da thú đã thuộc, cải cách' },
+  { char: '韋', name: 'Vi (da mềm / bao quanh)', hint: 'Da thuộc mềm, vây quanh' },
+  { char: '韭', name: 'Cửu (rau hẹ)', hint: 'Rau hẹ, thực vật' },
+  { char: '音', name: 'Âm (âm thanh)', hint: 'Tiếng động, âm nhạc, phát âm' },
+  { char: '頁', name: 'Hiệt (trang giấy / đầu)', hint: 'Trang sách, phần đầu' },
+  { char: '風', name: 'Phong (gió)', hint: 'Gió, phong cách, khí hậu' },
+  { char: '飛', name: 'Phi (bay)', hint: 'Bay lượn, tốc độ cao' },
+  { char: '食', name: 'Thực (ăn / thức ăn)', hint: 'Ăn uống, lương thực, món ăn' },
+  { char: '首', name: 'Thủ (đầu / đứng đầu)', hint: 'Cái đầu, đứng đầu, bài/khúc' },
+  { char: '香', name: 'Hương (thơm)', hint: 'Hương thơm, mùi hương' },
+
+  // 10 nét (8 bộ)
+  { char: '馬', name: 'Mã (con ngựa)', hint: 'Loài ngựa, di chuyển nhanh' },
+  { char: '骨', name: 'Cốt (xương)', hint: 'Xương cốt, khung xương' },
+  { char: '高', name: 'Cao (cao lớn)', hint: 'Chiều cao, cao cấp' },
+  { char: '髟', name: 'Bưu (tóc dài)', hint: 'Tóc, râu tóc' },
+  { char: '鬥', name: 'Đấu (đánh nhau / tranh đấu)', hint: 'Thi đấu, tranh đua' },
+  { char: '鬯', name: 'Sưởng (rượu thơm tế lễ)', hint: 'Rượu thơm dùng khi tế lễ' },
+  { char: '鬲', name: 'Lịch (cái vạc có chân)', hint: 'Nồi đồng ba chân' },
+  { char: '鬼', name: 'Quỷ (ma quỷ / linh hồn)', hint: 'Yếu tố siêu nhiên, kỳ bí' },
+
+  // 11 nét (6 bộ)
+  { char: '魚', name: 'Ngư (con cá)', hint: 'Cá, sinh vật dưới nước' },
+  { char: '鳥', name: 'Điểu (con chim)', hint: 'Chim chóc, gia cầm' },
+  { char: '鹵', name: 'Lỗ (đất mặn / muối)', hint: 'Muối, vị mặn, vùng ven biển' },
+  { char: '鹿', name: 'Lộc (con hươu)', hint: 'Hươu, nai' },
+  { char: '麥', name: 'Mạch (lúa mì)', hint: 'Lúa mì, ngũ cốc' },
+  { char: '麻', name: 'Ma (cây gai / tê)', hint: 'Cây gai, vừng/mè, cảm giác tê' },
+
+  // 12 nét (4 bộ)
+  { char: '黃', name: 'Hoàng (màu vàng)', hint: 'Màu vàng' },
+  { char: '黍', name: 'Thử (cây kê)', hint: 'Ngũ cốc, hạt kê' },
+  { char: '黑', name: 'Hắc (màu đen)', hint: 'Màu đen, tối' },
+  { char: '黹', name: 'Chỉ (thêu thùa)', hint: 'May vá, thêu thùa' },
+
+  // 13 nét (4 bộ)
+  { char: '黽', name: 'Mãnh (con ếch / nhái)', hint: 'Loài ếch nhái, cố gắng' },
+  { char: '鼎', name: 'Đỉnh (cái đỉnh)', hint: 'Vạc đồng ba chân, vững chãi' },
+  { char: '鼓', name: 'Cổ (cái trống)', hint: 'Trống, nhịp điệu, cổ vũ' },
+  { char: '鼠', name: 'Thử (con chuột)', hint: 'Loài chuột' },
+
+  // 14 nét (2 bộ)
+  { char: '鼻', name: 'Tị (cái mũi)', hint: 'Mũi, khứu giác' },
+  { char: '齊', name: 'Tề (đều nhau / chỉnh tề)', hint: 'Ngay ngắn, đồng đều' },
+
+  // 15 nét (1 bộ)
+  { char: '齒', name: 'Xỉ (răng hàm)', hint: 'Răng' },
+
+  // 16 nét (2 bộ)
+  { char: '龍', name: 'Long (con rồng)', hint: 'Rồng, biểu tượng cát tường' },
+  { char: '龜', name: 'Quy (con rùa)', hint: 'Rùa, trường thọ' },
+
+  // 17 nét (1 bộ)
+  { char: '龠', name: 'Dược (ống sáo cổ)', hint: 'Nhạc cụ thổi cổ xưa' },
 ];
 
 const CHAR_TO_RADICALS = {
@@ -236,6 +451,67 @@ function getRadicalMeta(char) {
   };
 }
 
+const RADICAL_VARIANT_GROUPS = [
+  ['水', '氵'],
+  ['心', '忄'],
+  ['手', '扌'],
+  ['人', '亻'],
+  ['言', '讠'],
+  ['食', '饣'],
+  ['金', '钅'],
+  ['糸', '纟'],
+  ['刀', '刂'],
+  ['火', '灬'],
+  ['衣', '衤'],
+  ['示', '礻'],
+  ['草', '艹'],
+];
+
+function getEquivalentRadicals(radicalChar) {
+  if (!radicalChar) return [];
+  for (const group of RADICAL_VARIANT_GROUPS) {
+    if (group.includes(radicalChar)) {
+      return group;
+    }
+  }
+  return [radicalChar];
+}
+
+function wordHasRadical(item, radicalChar) {
+  const hz = toReadableText(item?.hanzi);
+  if (!hz || !radicalChar) return false;
+
+  const equivalentSet = new Set(getEquivalentRadicals(radicalChar));
+  if (Array.from(hz).some((ch) => equivalentSet.has(ch))) {
+    return true;
+  }
+
+  const chars = Array.from(hz).filter(isHanziChar);
+  return chars.some((ch) =>
+    getRadicalsForSingleChar(ch).some((r) => equivalentSet.has(r))
+  );
+}
+
+function pickTargetRadical(poolRadicals, usedKeys) {
+  const list = Array.isArray(poolRadicals) && poolRadicals.length > 0
+    ? poolRadicals
+    : RADICAL_CATALOG;
+
+  const unseen = list.filter((r) => !usedKeys.has(`rad-target:${r.char}`));
+  const candidates = unseen.length > 0 ? unseen : list;
+
+  // Nếu đã dùng hết bộ thủ trong pool, reset nhẹ các key rad-target để xoay vòng đều
+  if (unseen.length === 0) {
+    for (const r of list) {
+      usedKeys.delete(`rad-target:${r.char}`);
+    }
+  }
+
+  const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+  usedKeys.add(`rad-target:${chosen.char}`);
+  return chosen;
+}
+
 function buildRadarQuestion({ radarMode, vocabPool, allVocab, usedKeys }) {
   const activePool =
     Array.isArray(vocabPool) && vocabPool.length > 0
@@ -254,7 +530,6 @@ function buildRadarQuestion({ radarMode, vocabPool, allVocab, usedKeys }) {
     Array.from(toReadableText(v?.hanzi)).some(isHanziChar)
   );
 
-  // Gộp activePool trước, bổ sung thêm từ fullBank để pool luôn đa dạng và không lặp 1 từ
   const mergedCandidates = [];
   const seenWords = new Set();
   for (const item of [...validActive, ...validFull, ...INITIAL_VOCAB]) {
@@ -267,26 +542,19 @@ function buildRadarQuestion({ radarMode, vocabPool, allVocab, usedKeys }) {
   const sourceItems = mergedCandidates.length > 0 ? mergedCandidates : INITIAL_VOCAB;
 
   if (radarMode === 'find_character') {
-    const shuffledRads = shuffleArray(RADICAL_CATALOG);
-    const unseenRad = shuffledRads.find((r) => !usedKeys.has(`rad-target:${r.char}`));
-    const chosenRad = unseenRad || shuffledRads[0];
-    usedKeys.add(`rad-target:${chosenRad.char}`);
+    const viableRadicals = RADICAL_CATALOG.filter((rad) =>
+      sourceItems.some((item) => wordHasRadical(item, rad.char))
+    );
 
-    const matchingItems = sourceItems.filter((item) => {
-      const hz = toReadableText(item?.hanzi);
-      const chars = Array.from(hz).filter(isHanziChar);
-      return (
-        hz.includes(chosenRad.char) ||
-        chars.some((ch) => getRadicalsForSingleChar(ch).includes(chosenRad.char))
-      );
-    });
+    const chosenRad = pickTargetRadical(viableRadicals, usedKeys);
+    const matchingItems = sourceItems.filter((item) => wordHasRadical(item, chosenRad.char));
 
     const correctItem =
       pickUnseenItem(matchingItems, `rad-match-${chosenRad.char}`, usedKeys) ||
-      pickUnseenItem(sourceItems, 'rad-fallback', usedKeys) ||
+      matchingItems[0] ||
       sourceItems[0];
 
-    const correctHanzi = toReadableText(correctItem?.hanzi) || '你好';
+    const correctHanzi = toReadableText(correctItem?.hanzi) || '喝茶';
     const choices = [
       {
         hanzi: correctHanzi,
@@ -299,11 +567,7 @@ function buildRadarQuestion({ radarMode, vocabPool, allVocab, usedKeys }) {
 
     for (const item of shuffleArray(sourceItems)) {
       const hz = toReadableText(item?.hanzi);
-      const chars = Array.from(hz).filter(isHanziChar);
-      const hasTarget =
-        hz.includes(chosenRad.char) ||
-        chars.some((ch) => getRadicalsForSingleChar(ch).includes(chosenRad.char));
-      if (hz && !seenChoices.has(hz) && !hasTarget) {
+      if (hz && !seenChoices.has(hz) && !wordHasRadical(item, chosenRad.char)) {
         seenChoices.add(hz);
         choices.push({
           hanzi: hz,
@@ -340,13 +604,14 @@ function buildRadarQuestion({ radarMode, vocabPool, allVocab, usedKeys }) {
     };
   }
 
-  // Quét bộ thủ theo TỪNG CHỮ HÁN trên toàn bộ từ có chữ Hán
   const chosen = pickUnseenItem(sourceItems, 'rad-scan', usedKeys) || sourceItems[0];
   const hanzi = toReadableText(chosen?.hanzi) || '喝茶';
 
   const hanziChars = Array.from(hanzi).filter(isHanziChar);
   const charGroups = hanziChars.map((ch, charIdx) => {
-    const targetRadicals = getRadicalsForSingleChar(ch);
+    const rawTargets = getRadicalsForSingleChar(ch);
+    const targetRadicals =
+      rawTargets.length > 0 ? rawTargets : [RADICAL_CATALOG[0].char];
     const targetSet = new Set(targetRadicals);
 
     const distractors = [];
