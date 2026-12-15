@@ -14,52 +14,12 @@ import { DEFAULT_GAME_CONFIG } from '../config/gameConfig';
 import { INITIAL_SENTENCES } from '../data/sentenceData';
 import { fireCelebration, shuffleArray } from '../utils/gameHelpers';
 import { playSfx, speakChinese } from '../utils/soundEffects';
+import {
+  toReadableText,
+  buildPinyinLookup,
+  autoDetectHanziPinyin,
+} from '../utils/pinyinLookup';
 import GameSummaryModal from './GameSummaryModal';
-
-function toReadableText(value) {
-  if (value === null || value === undefined || typeof value === 'boolean') {
-    return '';
-  }
-  if (typeof value === 'string' || typeof value === 'number') {
-    return String(value).trim();
-  }
-  if (Array.isArray(value)) {
-    return value
-      .map((item) => toReadableText(item))
-      .filter(Boolean)
-      .join('');
-  }
-  if (typeof value === 'object') {
-    const candidateKeys = [
-      'hanzi',
-      'chinese',
-      'text',
-      'word',
-      'sentence',
-      'label',
-      'value',
-      'meaning',
-      'vietnamese',
-      'translation',
-      'pinyin',
-      'title',
-      'name',
-    ];
-    for (const key of candidateKeys) {
-      if (value[key] !== undefined && value[key] !== null && typeof value[key] !== 'object') {
-        const extracted = String(value[key]).trim();
-        if (extracted) return extracted;
-      }
-    }
-    for (const key of candidateKeys) {
-      if (value[key] !== undefined && value[key] !== null && typeof value[key] === 'object') {
-        const extracted = toReadableText(value[key]);
-        if (extracted) return extracted;
-      }
-    }
-  }
-  return '';
-}
 
 function extractSegmentPinyin(rawSeg, index, sentencePinyinText, segmentCount) {
   if (rawSeg && typeof rawSeg === 'object') {
@@ -70,7 +30,7 @@ function extractSegmentPinyin(rawSeg, index, sentencePinyinText, segmentCount) {
   const pyStr = toReadableText(sentencePinyinText);
   if (!pyStr) return '';
 
-  const parts = pyStr.split(/\s+/).filter(Boolean);
+  const parts = pyStr.split(/[|/]+|\s+/).filter(Boolean);
   if (parts.length === segmentCount) {
     return parts[index] || '';
   }
@@ -274,36 +234,7 @@ function buildErrorSentenceQueue(sentenceList, vocabPool, allVocab, limit, allow
   return queue;
 }
 
-function buildPinyinLookup(allQuestions, vocabPool, allVocab) {
-  const map = new Map();
-
-  const register = (word, py) => {
-    const cleanWord = toReadableText(word).toLowerCase();
-    const cleanPy = toReadableText(py);
-    if (cleanWord && cleanPy && !map.has(cleanWord)) {
-      map.set(cleanWord, cleanPy);
-    }
-  };
-
-  for (const v of [...(vocabPool || []), ...(allVocab || [])]) {
-    register(v?.hanzi ?? v, v?.pinyin);
-  }
-
-  for (const q of allQuestions || []) {
-    if (q.originalWord && q.originalPinyin) {
-      register(q.originalWord, q.originalPinyin);
-    }
-    for (const seg of q.displayedSegments || []) {
-      if (!seg?.isCorruptedSlot) {
-        register(seg?.text, seg?.pinyin);
-      }
-    }
-  }
-
-  return map;
-}
-
-function buildFixOptions(question, pinyinMap) {
+function buildFixOptions(question, pinyinLookup) {
   if (!question) return [];
   const correctWord = toReadableText(question.originalWord);
   if (!correctWord) return [];
@@ -323,13 +254,17 @@ function buildFixOptions(question, pinyinMap) {
     }
   }
 
-  return shuffleArray([correctWord, ...distractors.slice(0, 3)]).map((text) => ({
-    text,
-    pinyin:
-      text.toLowerCase() === correctWord.toLowerCase() && question.originalPinyin
-        ? question.originalPinyin
-        : pinyinMap.get(text.toLowerCase()) || '',
-  }));
+  return shuffleArray([correctWord, ...distractors.slice(0, 3)]).map((text) => {
+    const isOriginal = text.toLowerCase() === correctWord.toLowerCase();
+    const resolvedPinyin =
+      (isOriginal && question.originalPinyin) ||
+      autoDetectHanziPinyin(text, pinyinLookup);
+
+    return {
+      text,
+      pinyin: resolvedPinyin || '',
+    };
+  });
 }
 
 export default function SpotErrorSentenceGame({
@@ -420,15 +355,15 @@ export default function SpotErrorSentenceGame({
     return () => clearAllTimers();
   }, [startNewRound, clearAllTimers]);
 
-  const pinyinMap = useMemo(
-    () => buildPinyinLookup(questions, vocabPool, allVocab),
-    [allVocab, questions, vocabPool]
+  const pinyinLookup = useMemo(
+    () => buildPinyinLookup({ sentences: sentenceList, questions, vocabPool, allVocab }),
+    [allVocab, questions, sentenceList, vocabPool]
   );
 
   const fixOptions = useMemo(() => {
     if (!currentQuestion) return [];
-    return buildFixOptions(currentQuestion, pinyinMap);
-  }, [currentQuestion, pinyinMap]);
+    return buildFixOptions(currentQuestion, pinyinLookup);
+  }, [currentQuestion, pinyinLookup]);
 
   const handleSelectToken = (idx) => {
     if (!currentQuestion || isFinished || step !== 'find_error') return;
@@ -618,11 +553,11 @@ export default function SpotErrorSentenceGame({
             const segPinyin =
               isErrorSlot && step === 'solved'
                 ? currentQuestion.originalPinyin ||
-                  pinyinMap.get(segText.toLowerCase()) ||
-                  ''
-                : isErrorSlot
+                  autoDetectHanziPinyin(segText, pinyinLookup)
+                : isErrorSlot && step === 'find_error'
                   ? ''
-                  : toReadableText(seg?.pinyin) || pinyinMap.get(segText.toLowerCase()) || '';
+                  : toReadableText(seg?.pinyin) ||
+                    autoDetectHanziPinyin(segText, pinyinLookup);
 
             const isWrongClick = wrongTokenIndices.includes(idx);
 
@@ -642,12 +577,12 @@ export default function SpotErrorSentenceGame({
                 type="button"
                 disabled={step !== 'find_error' || isWrongClick}
                 onClick={() => handleSelectToken(idx)}
-                className={`px-3.5 py-2 rounded-2xl border-2 shadow-2xs flex flex-col items-center justify-center transition cursor-pointer ${tokenStyle}`}
+                className={`min-w-20 min-h-18 px-3.5 py-2 rounded-2xl border-2 shadow-2xs flex flex-col items-center justify-center transition cursor-pointer ${tokenStyle}`}
               >
-                <span className="text-xl sm:text-2xl font-black">{segText}</span>
-                {!hidePinyin && segPinyin && (
-                  <span className="text-[11px] font-semibold text-sky-600 mt-0.5">
-                    {segPinyin}
+                <span className="text-xl sm:text-2xl font-black leading-tight">{segText}</span>
+                {!hidePinyin && (
+                  <span className="text-[11px] font-semibold text-sky-600 mt-0.5 min-h-4 leading-4">
+                    {segPinyin || '·'}
                   </span>
                 )}
               </button>
@@ -703,13 +638,13 @@ export default function SpotErrorSentenceGame({
                   type="button"
                   disabled={step === 'solved' || isWrongFix}
                   onClick={() => handleSelectFixWord(optText)}
-                  className={`rounded-2xl border-2 px-5 py-3.5 flex items-center justify-between gap-3 text-left transition cursor-pointer ${btnStyle}`}
+                  className={`min-h-18 rounded-2xl border-2 px-5 py-3.5 flex items-center justify-between gap-3 text-left transition cursor-pointer ${btnStyle}`}
                 >
                   <div>
                     <div className="text-xl sm:text-2xl font-black leading-tight">{optText}</div>
-                    {!hidePinyin && optPinyin && (
-                      <div className="text-xs font-semibold text-sky-600 mt-0.5">
-                        {optPinyin}
+                    {!hidePinyin && (
+                      <div className="text-xs font-semibold text-sky-600 mt-0.5 min-h-4 leading-4">
+                        {optPinyin || '—'}
                       </div>
                     )}
                   </div>
