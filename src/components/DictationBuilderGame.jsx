@@ -14,7 +14,24 @@ import {
 import { speakChinese, playSfx } from '../utils/soundEffects';
 import { shuffleArray, fireCelebration } from '../utils/gameHelpers';
 import { DEFAULT_GAME_CONFIG } from '../config/gameConfig';
+import {
+  toReadableText,
+  buildPinyinLookup,
+  autoDetectHanziPinyin,
+} from '../utils/pinyinLookup';
 import GameSummaryModal from './GameSummaryModal';
+
+function normalizeCategory(rawCat) {
+  const val = toReadableText(rawCat);
+  return val || 'Chung';
+}
+
+function resolveTokenPinyin(token, pinyinLookup) {
+  const direct = toReadableText(token?.pinyin);
+  if (direct) return direct;
+  const hanzi = toReadableText(token?.hanzi ?? token?.text ?? token);
+  return autoDetectHanziPinyin(hanzi, pinyinLookup);
+}
 
 function buildSentenceQueue(pool = [], limit = 8, allowRepeat = true) {
   if (!pool.length) return [];
@@ -38,6 +55,8 @@ function buildSentenceQueue(pool = [], limit = 8, allowRepeat = true) {
 
 export default function DictationBuilderGame({
   sentenceList = [],
+  vocabPool = [],
+  allVocab = [],
   questionLimit = DEFAULT_GAME_CONFIG.questionLimits.sentence,
   allowRepeatIfShort = DEFAULT_GAME_CONFIG.allowRepeatIfShort,
   onAddScore,
@@ -56,10 +75,37 @@ export default function DictationBuilderGame({
   const [correctCount, setCorrectCount] = useState(0);
 
   const speakTimerRef = useRef(null);
+  const prevSentenceListRef = useRef(sentenceList);
+
+  const pinyinLookup = useMemo(
+    () =>
+      buildPinyinLookup({
+        sentences: sentenceList,
+        vocabPool,
+        allVocab,
+      }),
+    [sentenceList, vocabPool, allVocab]
+  );
 
   const sentenceCategories = useMemo(() => {
-    const unique = Array.from(new Set(sentenceList.map((s) => s.category || 'Chung')));
+    const unique = Array.from(
+      new Set((sentenceList || []).map((s) => normalizeCategory(s.category)))
+    );
     return ['Tất cả', ...unique];
+  }, [sentenceList]);
+
+  useEffect(() => {
+    if (prevSentenceListRef.current === sentenceList) return;
+    prevSentenceListRef.current = sentenceList;
+
+    setSelectedSentenceCat('Tất cả');
+    setSentenceIdx(0);
+    setIsFinished(false);
+    setSessionScore(0);
+    setCorrectCount(0);
+    setStatus(null);
+    setShowMeaningHint(false);
+    setSessionKey((k) => k + 1);
   }, [sentenceList]);
 
   useEffect(() => {
@@ -69,9 +115,11 @@ export default function DictationBuilderGame({
   }, [sentenceCategories, selectedSentenceCat]);
 
   const activeSentences = useMemo(() => {
-    const valid = sentenceList.filter((s) => Array.isArray(s.tokens) && s.tokens.length >= 2);
+    const valid = (sentenceList || []).filter(
+      (s) => Array.isArray(s.tokens) && s.tokens.length >= 2
+    );
     if (selectedSentenceCat === 'Tất cả') return valid;
-    return valid.filter((s) => (s.category || 'Chung') === selectedSentenceCat);
+    return valid.filter((s) => normalizeCategory(s.category) === selectedSentenceCat);
   }, [sentenceList, selectedSentenceCat]);
 
   const sessionSentences = useMemo(
@@ -84,12 +132,15 @@ export default function DictationBuilderGame({
 
   const prepareSentence = (sentence) => {
     if (!sentence || !Array.isArray(sentence.tokens) || !sentence.tokens.length) return;
-    const indexedTokens = sentence.tokens.map((tok, idx) => ({
-      uid: `dict-${sentence.id}-${sentenceIdx}-${idx}`,
-      orderIndex: idx,
-      hanzi: tok.hanzi,
-      pinyin: tok.pinyin || '',
-    }));
+    const indexedTokens = sentence.tokens.map((tok, idx) => {
+      const hanzi = toReadableText(tok?.hanzi ?? tok?.text ?? tok);
+      return {
+        uid: `dict-${sentence.id}-${sessionKey}-${sentenceIdx}-${idx}`,
+        orderIndex: idx,
+        hanzi,
+        pinyin: resolveTokenPinyin(tok, pinyinLookup),
+      };
+    });
     setBankTiles(shuffleArray(indexedTokens));
     setSelectedTiles([]);
     setStatus(null);
@@ -123,7 +174,7 @@ export default function DictationBuilderGame({
 
   useEffect(() => {
     if (isFinished || !currentSentence) return;
-    const text = currentSentence.tokens.map((t) => t.hanzi).join('');
+    const text = currentSentence.tokens.map((t) => toReadableText(t?.hanzi ?? t)).join('');
     if (speakTimerRef.current) clearTimeout(speakTimerRef.current);
     speakTimerRef.current = setTimeout(() => {
       speakChinese(text, 0.85);
@@ -160,7 +211,9 @@ export default function DictationBuilderGame({
 
   if (!currentSentence) return null;
 
-  const fullChineseText = currentSentence.tokens.map((t) => t.hanzi).join('');
+  const fullChineseText = currentSentence.tokens
+    .map((t) => toReadableText(t?.hanzi ?? t))
+    .join('');
 
   const handlePickFromBank = (tile) => {
     if (status === 'correct') return;
@@ -240,7 +293,12 @@ export default function DictationBuilderGame({
           <span className="text-xs font-semibold text-slate-500">Nhóm câu:</span>
           <select
             value={selectedSentenceCat}
-            onChange={(e) => setSelectedSentenceCat(e.target.value)}
+            onChange={(e) => {
+              setSelectedSentenceCat(e.target.value);
+              setSentenceIdx(0);
+              setIsFinished(false);
+              setSessionKey((k) => k + 1);
+            }}
             className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-medium bg-slate-50"
           >
             {sentenceCategories.map((cat) => (
@@ -286,7 +344,7 @@ export default function DictationBuilderGame({
           </button>
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-indigo-600">
-              Nghe phát âm &amp; xếp lại câu ({currentSentence.category || 'Chung'})
+              Nghe phát âm &amp; xếp lại câu ({normalizeCategory(currentSentence.category)})
             </div>
             <p className="text-sm font-semibold text-slate-700 mt-0.5">
               Lắng nghe thật kỹ câu tiếng Trung và chọn đúng thứ tự các từ bên dưới.
@@ -344,7 +402,7 @@ export default function DictationBuilderGame({
                 key={tile.uid}
                 type="button"
                 onClick={() => handleReturnToBank(tile)}
-                className="px-4 py-2.5 rounded-2xl bg-indigo-600 text-white shadow-sm hover:bg-indigo-700 transition flex flex-col items-center cursor-pointer"
+                className="min-w-20 min-h-18 px-4 py-2.5 rounded-2xl bg-indigo-600 text-white shadow-sm hover:bg-indigo-700 transition flex flex-col items-center justify-center cursor-pointer"
               >
                 <span className="text-2xl font-bold leading-tight">{tile.hanzi}</span>
                 {(showPinyin || status === 'correct') && tile.pinyin && (
@@ -363,7 +421,7 @@ export default function DictationBuilderGame({
             key={tile.uid}
             type="button"
             onClick={() => handlePickFromBank(tile)}
-            className="px-5 py-3 rounded-2xl bg-white border-2 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 text-slate-800 shadow-2xs transition flex flex-col items-center cursor-pointer"
+            className="min-w-20 min-h-18 px-5 py-3 rounded-2xl bg-white border-2 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 text-slate-800 shadow-2xs transition flex flex-col items-center justify-center cursor-pointer"
           >
             <span className="text-2xl font-extrabold text-indigo-950 leading-tight">
               {tile.hanzi}

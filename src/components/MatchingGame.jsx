@@ -1,8 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { Volume2, Shuffle, Eye, EyeOff, CheckCircle2, HelpCircle } from 'lucide-react';
 import { speakChinese, playSfx } from '../utils/soundEffects';
 import { DEFAULT_GAME_CONFIG } from '../config/gameConfig';
+import {
+  toReadableText,
+  buildPinyinLookup,
+  autoDetectHanziPinyin,
+} from '../utils/pinyinLookup';
 import GameSummaryModal from './GameSummaryModal';
 
 function shuffleCards(list) {
@@ -15,8 +20,8 @@ function shuffleCards(list) {
 }
 
 export default function MatchingGame({
-  vocabPool,
-  allVocab,
+  vocabPool = [],
+  allVocab = [],
   questionLimit = DEFAULT_GAME_CONFIG.questionLimits.matching,
   onAddScore,
   onChooseOtherMode,
@@ -37,6 +42,11 @@ export default function MatchingGame({
   const wrongTimerRef = useRef(null);
   const peekTimerRef = useRef(null);
 
+  const pinyinLookup = useMemo(
+    () => buildPinyinLookup({ vocabPool, allVocab }),
+    [allVocab, vocabPool]
+  );
+
   const clearTimers = () => {
     if (finishTimerRef.current) {
       clearTimeout(finishTimerRef.current);
@@ -54,7 +64,9 @@ export default function MatchingGame({
 
   const initBoard = (limit = pairLimit) => {
     clearTimers();
-    const basePool = vocabPool.length >= 2 ? vocabPool : allVocab;
+    const safeVocabPool = Array.isArray(vocabPool) ? vocabPool : [];
+    const safeAllVocab = Array.isArray(allVocab) ? allVocab : [];
+    const basePool = safeVocabPool.length >= 2 ? safeVocabPool : safeAllVocab;
     if (!basePool.length) {
       setCards([]);
       return;
@@ -80,20 +92,25 @@ export default function MatchingGame({
 
     const deck = [];
     picked.forEach((item) => {
+      const hanzi = toReadableText(item.hanzi);
+      const explicitPinyin = toReadableText(item.pinyin);
+      const resolvedPinyin =
+        explicitPinyin || autoDetectHanziPinyin(hanzi, pinyinLookup);
+
       deck.push({
         uid: `hanzi-${item.id}`,
         vocabId: item.id,
         type: 'hanzi',
-        hanzi: item.hanzi,
-        pinyin: item.pinyin,
+        hanzi,
+        pinyin: resolvedPinyin,
       });
       deck.push({
         uid: `meaning-${item.id}`,
         vocabId: item.id,
         type: 'meaning',
         emoji: item.emoji,
-        meaning: item.meaning,
-        hanzi: item.hanzi,
+        meaning: toReadableText(item.meaning),
+        hanzi,
       });
     });
 
@@ -111,7 +128,7 @@ export default function MatchingGame({
     initBoard(pairLimit);
     return () => clearTimers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vocabPool, pairLimit]);
+  }, [vocabPool, allVocab, pairLimit]);
 
   const handlePeekBoard = () => {
     if (peekingAll || wrongPairIds.length > 0 || isFinished) return;
@@ -132,7 +149,7 @@ export default function MatchingGame({
       return;
     }
 
-    if (card.type === 'hanzi') {
+    if (card.type === 'hanzi' && card.hanzi) {
       speakChinese(card.hanzi);
     }
 
@@ -238,6 +255,11 @@ export default function MatchingGame({
           const isSelected = selectedIds.includes(card.uid);
           const isWrong = wrongPairIds.includes(card.uid);
           const isFaceUp = isMatched || isSelected || isWrong || peekingAll;
+          const displayCardPinyin =
+            card.type === 'hanzi'
+              ? toReadableText(card.pinyin) ||
+                autoDetectHanziPinyin(card.hanzi, pinyinLookup)
+              : '';
 
           if (!isFaceUp) {
             return (
@@ -280,8 +302,10 @@ export default function MatchingGame({
               {card.type === 'hanzi' ? (
                 <>
                   <span className="text-3xl font-extrabold text-indigo-950">{card.hanzi}</span>
-                  {!hidePinyin && (
-                    <span className="text-xs font-medium text-sky-600 mt-1">{card.pinyin}</span>
+                  {!hidePinyin && displayCardPinyin && (
+                    <span className="text-xs font-medium text-sky-600 mt-1">
+                      {displayCardPinyin}
+                    </span>
                   )}
                   <span className="mt-2 inline-flex items-center gap-1 text-[11px] text-slate-400">
                     <Volume2 className="w-3 h-3" /> Chữ Hán

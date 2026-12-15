@@ -14,52 +14,12 @@ import { DEFAULT_GAME_CONFIG } from '../config/gameConfig';
 import { INITIAL_SENTENCES } from '../data/sentenceData';
 import { fireCelebration, shuffleArray } from '../utils/gameHelpers';
 import { playSfx, speakChinese } from '../utils/soundEffects';
+import {
+  toReadableText,
+  buildPinyinLookup,
+  autoDetectHanziPinyin,
+} from '../utils/pinyinLookup';
 import GameSummaryModal from './GameSummaryModal';
-
-function toReadableText(value) {
-  if (value === null || value === undefined || typeof value === 'boolean') {
-    return '';
-  }
-  if (typeof value === 'string' || typeof value === 'number') {
-    return String(value).trim();
-  }
-  if (Array.isArray(value)) {
-    return value
-      .map((item) => toReadableText(item))
-      .filter(Boolean)
-      .join('');
-  }
-  if (typeof value === 'object') {
-    const candidateKeys = [
-      'hanzi',
-      'chinese',
-      'text',
-      'word',
-      'sentence',
-      'label',
-      'value',
-      'meaning',
-      'vietnamese',
-      'translation',
-      'pinyin',
-      'title',
-      'name',
-    ];
-    for (const key of candidateKeys) {
-      if (value[key] !== undefined && value[key] !== null && typeof value[key] !== 'object') {
-        const extracted = String(value[key]).trim();
-        if (extracted) return extracted;
-      }
-    }
-    for (const key of candidateKeys) {
-      if (value[key] !== undefined && value[key] !== null && typeof value[key] === 'object') {
-        const extracted = toReadableText(value[key]);
-        if (extracted) return extracted;
-      }
-    }
-  }
-  return '';
-}
 
 function extractSegmentPinyin(rawSeg, index, sentencePinyinText, segmentCount) {
   if (rawSeg && typeof rawSeg === 'object') {
@@ -70,7 +30,7 @@ function extractSegmentPinyin(rawSeg, index, sentencePinyinText, segmentCount) {
   const pyStr = toReadableText(sentencePinyinText);
   if (!pyStr) return '';
 
-  const parts = pyStr.split(/\s+/).filter(Boolean);
+  const parts = pyStr.split(/[|/]+|\s+/).filter(Boolean);
   if (parts.length === segmentCount) {
     return parts[index] || '';
   }
@@ -206,31 +166,7 @@ function buildSentenceQueue(sentenceList, limit, allowRepeatIfShort) {
   return queue;
 }
 
-function buildPinyinLookup(allQuestions, vocabPool, allVocab) {
-  const map = new Map();
-
-  const register = (word, py) => {
-    const cleanWord = toReadableText(word).toLowerCase();
-    const cleanPy = toReadableText(py);
-    if (cleanWord && cleanPy && !map.has(cleanWord)) {
-      map.set(cleanWord, cleanPy);
-    }
-  };
-
-  for (const v of [...(vocabPool || []), ...(allVocab || [])]) {
-    register(v?.hanzi ?? v, v?.pinyin);
-  }
-
-  for (const q of allQuestions || []) {
-    for (const seg of q.segments || []) {
-      register(seg?.text, seg?.pinyin);
-    }
-  }
-
-  return map;
-}
-
-function buildChoicesForQuestion(question, allQuestions, vocabPool, allVocab, pinyinMap) {
+function buildChoicesForQuestion(question, allQuestions, vocabPool, allVocab, pinyinLookup) {
   const correctAnswer = toReadableText(question?.answerText);
   if (!correctAnswer) return [];
 
@@ -271,7 +207,7 @@ function buildChoicesForQuestion(question, allQuestions, vocabPool, allVocab, pi
     pinyin:
       text.toLowerCase() === correctAnswer.toLowerCase() && question.answerPinyin
         ? question.answerPinyin
-        : pinyinMap.get(text.toLowerCase()) || '',
+        : autoDetectHanziPinyin(text, pinyinLookup),
   }));
 }
 
@@ -358,9 +294,15 @@ export default function FillBlankSentenceGame({
     return () => clearAllTimers();
   }, [startNewRound, clearAllTimers]);
 
-  const pinyinMap = useMemo(
-    () => buildPinyinLookup(questions, vocabPool, allVocab),
-    [allVocab, questions, vocabPool]
+  const pinyinLookup = useMemo(
+    () =>
+      buildPinyinLookup({
+        sentences: sentenceList,
+        questions,
+        vocabPool,
+        allVocab,
+      }),
+    [allVocab, questions, sentenceList, vocabPool]
   );
 
   const choices = useMemo(() => {
@@ -370,9 +312,9 @@ export default function FillBlankSentenceGame({
       questions,
       vocabPool,
       allVocab,
-      pinyinMap
+      pinyinLookup
     );
-  }, [allVocab, currentQuestion, pinyinMap, questions, vocabPool]);
+  }, [allVocab, currentQuestion, pinyinLookup, questions, vocabPool]);
 
   const handleSelectChoice = (choiceText) => {
     const cleanChoice = toReadableText(choiceText);
@@ -442,10 +384,12 @@ export default function FillBlankSentenceGame({
   }
 
   const displayMeaning = toReadableText(currentQuestion.meaningText) || 'Dịch nghĩa câu tiếng Trung';
-  const displayPinyin = toReadableText(currentQuestion.pinyinText);
+  const displayPinyin =
+    toReadableText(currentQuestion.pinyinText) ||
+    autoDetectHanziPinyin(currentQuestion.fullChinese, pinyinLookup);
   const displayAnswer = toReadableText(currentQuestion.answerText);
   const blankHintPinyin =
-    currentQuestion.answerPinyin || pinyinMap.get(displayAnswer.toLowerCase()) || '';
+    currentQuestion.answerPinyin || autoDetectHanziPinyin(displayAnswer, pinyinLookup);
 
   return (
     <div className="bg-white rounded-3xl p-6 sm:p-8 border border-indigo-100 shadow-sm space-y-6">
@@ -532,7 +476,7 @@ export default function FillBlankSentenceGame({
             if (!segText) return null;
 
             const segPinyin =
-              toReadableText(seg?.pinyin) || pinyinMap.get(segText.toLowerCase()) || '';
+              toReadableText(seg?.pinyin) || autoDetectHanziPinyin(segText, pinyinLookup);
             const isBlank = idx === currentQuestion.blankIndex;
 
             if (!isBlank) {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Layers,
   Volume2,
@@ -18,61 +18,21 @@ import { DEFAULT_GAME_CONFIG } from '../config/gameConfig';
 import { INITIAL_VOCAB } from '../data/vocabData';
 import { fireCelebration, shuffleArray } from '../utils/gameHelpers';
 import { playSfx, speakChinese } from '../utils/soundEffects';
+import {
+  toReadableText,
+  buildPinyinLookup,
+  autoDetectHanziPinyin,
+} from '../utils/pinyinLookup';
 
 const ROUND_SECONDS = 20;
 const BOARD_CARD_COUNT = 6;
-
-function toReadableText(value) {
-  if (value === null || value === undefined || typeof value === 'boolean') {
-    return '';
-  }
-  if (typeof value === 'string' || typeof value === 'number') {
-    return String(value).trim();
-  }
-  if (Array.isArray(value)) {
-    return value
-      .map((item) => toReadableText(item))
-      .filter(Boolean)
-      .join('');
-  }
-  if (typeof value === 'object') {
-    const candidateKeys = [
-      'hanzi',
-      'chinese',
-      'text',
-      'word',
-      'label',
-      'value',
-      'meaning',
-      'vietnamese',
-      'translation',
-      'pinyin',
-      'category',
-      'title',
-      'name',
-    ];
-    for (const key of candidateKeys) {
-      if (value[key] !== undefined && value[key] !== null && typeof value[key] !== 'object') {
-        const extracted = String(value[key]).trim();
-        if (extracted) return extracted;
-      }
-    }
-    for (const key of candidateKeys) {
-      if (value[key] !== undefined && value[key] !== null && typeof value[key] === 'object') {
-        const extracted = toReadableText(value[key]);
-        if (extracted) return extracted;
-      }
-    }
-  }
-  return '';
-}
 
 function normalizeCategory(rawCategory) {
   const cleaned = toReadableText(rawCategory);
   return cleaned || 'Từ vựng tổng hợp';
 }
 
-function buildBlitzRound({ vocabPool, allVocab, usedCategories }) {
+function buildBlitzRound({ vocabPool, allVocab, usedCategories, pinyinLookup }) {
   const activePool =
     Array.isArray(vocabPool) && vocabPool.length > 0
       ? vocabPool
@@ -91,10 +51,11 @@ function buildBlitzRound({ vocabPool, allVocab, usedCategories }) {
     const meaning = toReadableText(item?.meaning);
     if (hanzi && meaning && !seenHanzi.has(hanzi)) {
       seenHanzi.add(hanzi);
+      const explicitPinyin = toReadableText(item?.pinyin);
       uniqueItems.push({
         id: toReadableText(item?.id) || hanzi,
         hanzi,
-        pinyin: toReadableText(item?.pinyin),
+        pinyin: explicitPinyin || autoDetectHanziPinyin(hanzi, pinyinLookup),
         meaning,
         category: normalizeCategory(item?.category),
       });
@@ -160,7 +121,7 @@ function buildBlitzRound({ vocabPool, allVocab, usedCategories }) {
       slotId: `blitz-slot-${idx}-${item.hanzi}`,
       index: idx,
       hanzi: item.hanzi,
-      pinyin: item.pinyin,
+      pinyin: item.pinyin || autoDetectHanziPinyin(item.hanzi, pinyinLookup),
       meaning: item.meaning,
       category: item.category,
       isTargetCategory: targetHanziSet.has(item.hanzi),
@@ -197,6 +158,11 @@ export default function CategoryBlitzGame({
 
   const usedCategoriesRef = useRef(new Set());
 
+  const pinyinLookup = useMemo(
+    () => buildPinyinLookup({ vocabPool, allVocab }),
+    [allVocab, vocabPool]
+  );
+
   const totalRounds = Math.max(
     1,
     Number(questionLimit) || DEFAULT_GAME_CONFIG.questionLimits.listen || 8
@@ -208,6 +174,7 @@ export default function CategoryBlitzGame({
         vocabPool,
         allVocab,
         usedCategories: usedCategoriesRef.current,
+        pinyinLookup,
       });
       setRoundIndex(nextIdx);
       setRoundData(nextRound);
@@ -219,7 +186,7 @@ export default function CategoryBlitzGame({
         `Lượt ${nextIdx + 1}/${totalRounds}: Chọn ${nextRound.targetCount} từ thuộc chủ đề "${nextRound.targetCategory}" rồi bấm Chốt nhóm!`
       );
     },
-    [allVocab, totalRounds, vocabPool]
+    [allVocab, pinyinLookup, totalRounds, vocabPool]
   );
 
   const handleStart = () => {
@@ -561,6 +528,9 @@ export default function CategoryBlitzGame({
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
         {roundData?.cards?.map((card) => {
           const isPicked = selectedIndices.includes(card.index);
+          const displayCardPinyin =
+            toReadableText(card.pinyin) || autoDetectHanziPinyin(card.hanzi, pinyinLookup);
+
           let cardClass =
             'bg-slate-50 hover:bg-indigo-50 border-slate-200 text-indigo-950';
 
@@ -624,13 +594,13 @@ export default function CategoryBlitzGame({
 
               <div>
                 <div className="text-2xl font-black">{card.hanzi}</div>
-                {(!hidePinyin || phase === 'answered') && card.pinyin && (
+                {(!hidePinyin || phase === 'answered') && displayCardPinyin && (
                   <div
                     className={`text-xs font-bold mt-0.5 ${
                       phase === 'playing' && isPicked ? 'text-indigo-100' : 'text-sky-700'
                     }`}
                   >
-                    {card.pinyin}
+                    {displayCardPinyin}
                   </div>
                 )}
                 {(!hideMeaning || phase === 'answered') && card.meaning && (

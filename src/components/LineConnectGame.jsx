@@ -11,6 +11,11 @@ import {
 import { DEFAULT_GAME_CONFIG } from '../config/gameConfig';
 import { fireCelebration, shuffleArray } from '../utils/gameHelpers';
 import { playSfx, speakChinese } from '../utils/soundEffects';
+import {
+  toReadableText,
+  buildPinyinLookup,
+  autoDetectHanziPinyin,
+} from '../utils/pinyinLookup';
 import GameSummaryModal from './GameSummaryModal';
 
 const PAIRS_PER_ROUND = 4;
@@ -72,6 +77,11 @@ export default function LineConnectGame({
   const [isFinished, setIsFinished] = useState(false);
 
   const timersRef = useRef([]);
+
+  const pinyinLookup = useMemo(
+    () => buildPinyinLookup({ vocabPool, allVocab }),
+    [allVocab, vocabPool]
+  );
 
   const clearAllTimers = useCallback(() => {
     timersRef.current.forEach((timerId) => clearTimeout(timerId));
@@ -345,6 +355,10 @@ export default function LineConnectGame({
               const isMatched = matchedIds.includes(item.pairKey);
               const isSelected = selectedLeftId === item.pairKey;
               const isMismatch = mismatchPair?.leftId === item.pairKey;
+              const displayHanzi = toReadableText(item.hanzi);
+              const displayPinyin =
+                toReadableText(item.pinyin) ||
+                autoDetectHanziPinyin(displayHanzi, pinyinLookup);
 
               let cardStyle =
                 'bg-white border-indigo-200 text-indigo-950 hover:border-indigo-400';
@@ -363,12 +377,12 @@ export default function LineConnectGame({
                   key={`left-${item.pairKey}`}
                   type="button"
                   disabled={isMatched}
-                  onClick={() => handleSelectLeft(item.pairKey, item.hanzi)}
+                  onClick={() => handleSelectLeft(item.pairKey, displayHanzi)}
                   className={`w-full rounded-2xl border-2 px-4 py-3 flex items-center justify-between gap-3 text-left transition cursor-pointer ${cardStyle}`}
                 >
                   <div>
-                    <div className="text-2xl font-black leading-tight">{item.hanzi}</div>
-                    {!hidePinyin && (
+                    <div className="text-2xl font-black leading-tight">{displayHanzi}</div>
+                    {!hidePinyin && displayPinyin && (
                       <div
                         className={`text-xs font-semibold mt-0.5 ${
                           isSelected
@@ -378,7 +392,7 @@ export default function LineConnectGame({
                               : 'text-sky-600'
                         }`}
                       >
-                        {item.pinyin}
+                        {displayPinyin}
                       </div>
                     )}
                   </div>
@@ -386,7 +400,7 @@ export default function LineConnectGame({
                   <span
                     onClick={(e) => {
                       e.stopPropagation();
-                      speakChinese(item.hanzi);
+                      if (displayHanzi) speakChinese(displayHanzi);
                     }}
                     title="Nghe phát âm"
                     className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${

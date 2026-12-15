@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ShieldAlert,
   Volume2,
@@ -19,6 +19,11 @@ import { DEFAULT_GAME_CONFIG } from '../config/gameConfig';
 import { INITIAL_VOCAB } from '../data/vocabData';
 import { fireCelebration, shuffleArray } from '../utils/gameHelpers';
 import { playSfx, speakChinese } from '../utils/soundEffects';
+import {
+  toReadableText,
+  buildPinyinLookup,
+  autoDetectHanziPinyin,
+} from '../utils/pinyinLookup';
 
 const ROUND_SECONDS = 18;
 const OPTION_LABELS = ['A', 'B', 'C', 'D'];
@@ -41,51 +46,6 @@ const TONE_MAP = {
   ü: ['ǖ', 'ǘ', 'ǚ', 'ǜ', 'ü'],
   v: ['ǖ', 'ǘ', 'ǚ', 'ǜ', 'v'],
 };
-
-function toReadableText(value) {
-  if (value === null || value === undefined || typeof value === 'boolean') {
-    return '';
-  }
-  if (typeof value === 'string' || typeof value === 'number') {
-    return String(value).trim();
-  }
-  if (Array.isArray(value)) {
-    return value
-      .map((item) => toReadableText(item))
-      .filter(Boolean)
-      .join('');
-  }
-  if (typeof value === 'object') {
-    const candidateKeys = [
-      'hanzi',
-      'chinese',
-      'text',
-      'word',
-      'label',
-      'value',
-      'meaning',
-      'vietnamese',
-      'translation',
-      'pinyin',
-      'category',
-      'title',
-      'name',
-    ];
-    for (const key of candidateKeys) {
-      if (value[key] !== undefined && value[key] !== null && typeof value[key] !== 'object') {
-        const extracted = String(value[key]).trim();
-        if (extracted) return extracted;
-      }
-    }
-    for (const key of candidateKeys) {
-      if (value[key] !== undefined && value[key] !== null && typeof value[key] === 'object') {
-        const extracted = toReadableText(value[key]);
-        if (extracted) return extracted;
-      }
-    }
-  }
-  return '';
-}
 
 function stripToneMarks(str) {
   return String(str || '')
@@ -142,7 +102,7 @@ function mutatePinyinTone(pinyinStr, targetTone) {
   return parts.join(' ');
 }
 
-function buildTrapQuestion({ trapMode, vocabPool, allVocab, usedKeys }) {
+function buildTrapQuestion({ trapMode, vocabPool, allVocab, usedKeys, pinyinLookup }) {
   const activePool =
     Array.isArray(vocabPool) && vocabPool.length > 0
       ? vocabPool
@@ -161,7 +121,8 @@ function buildTrapQuestion({ trapMode, vocabPool, allVocab, usedKeys }) {
     const meaning = toReadableText(item?.meaning);
     if (hanzi && meaning && !seenHanzi.has(hanzi)) {
       seenHanzi.add(hanzi);
-      const pinyin = toReadableText(item?.pinyin) || hanzi;
+      const pinyin =
+        toReadableText(item?.pinyin) || autoDetectHanziPinyin(hanzi, pinyinLookup);
       uniqueVocab.push({
         id: toReadableText(item?.id) || hanzi,
         hanzi,
@@ -174,15 +135,22 @@ function buildTrapQuestion({ trapMode, vocabPool, allVocab, usedKeys }) {
     }
   }
 
-  const sourceList = uniqueVocab.length > 0 ? uniqueVocab : INITIAL_VOCAB.map((v, i) => ({
-    id: `init-${i}`,
-    hanzi: v.hanzi,
-    pinyin: v.pinyin,
-    meaning: v.meaning,
-    category: v.category || 'Kho từ vựng',
-    sylKey: normalizeSyllableKey(v.pinyin),
-    tone: detectFirstTone(v.pinyin),
-  }));
+  const sourceList =
+    uniqueVocab.length > 0
+      ? uniqueVocab
+      : INITIAL_VOCAB.map((v, i) => {
+          const py =
+            toReadableText(v.pinyin) || autoDetectHanziPinyin(v.hanzi, pinyinLookup);
+          return {
+            id: `init-${i}`,
+            hanzi: v.hanzi,
+            pinyin: py,
+            meaning: v.meaning,
+            category: v.category || 'Kho từ vựng',
+            sylKey: normalizeSyllableKey(py),
+            tone: detectFirstTone(py),
+          };
+        });
 
   const unseen = sourceList.filter((item) => !usedKeys.has(`trap:${item.hanzi}`));
   const pool = unseen.length > 0 ? unseen : sourceList;
@@ -190,7 +158,6 @@ function buildTrapQuestion({ trapMode, vocabPool, allVocab, usedKeys }) {
   usedKeys.add(`trap:${target.hanzi}`);
 
   if (trapMode === 'odd_one_out') {
-    // 3 từ có cùng thanh điệu chủ đạo với target (tạo nhóm bẫy dễ nhầm thanh) + 1 từ khác thanh để phá bẫy
     const sameTonePeers = shuffleArray(
       sourceList.filter((item) => item.hanzi !== target.hanzi && item.tone === target.tone)
     ).slice(0, 2);
@@ -198,7 +165,6 @@ function buildTrapQuestion({ trapMode, vocabPool, allVocab, usedKeys }) {
     const groupPeers = [target, ...sameTonePeers];
     const usedInRound = new Set(groupPeers.map((g) => g.hanzi));
 
-    // Bổ sung đủ 3 từ cùng thanh nếu kho từ thiếu
     if (groupPeers.length < 3) {
       for (const item of shuffleArray(sourceList)) {
         if (!usedInRound.has(item.hanzi)) {
@@ -209,7 +175,6 @@ function buildTrapQuestion({ trapMode, vocabPool, allVocab, usedKeys }) {
       }
     }
 
-    // Tìm 1 từ khác thanh điệu làm "từ phá bẫy"
     const oddCandidate =
       shuffleArray(
         sourceList.filter((item) => !usedInRound.has(item.hanzi) && item.tone !== target.tone)
@@ -245,7 +210,6 @@ function buildTrapQuestion({ trapMode, vocabPool, allVocab, usedKeys }) {
     };
   }
 
-  // Chế độ mặc định: Bẫy đồng âm / bẫy nhầm thanh theo từ mục tiêu
   const sameSyllableMatches = shuffleArray(
     sourceList.filter(
       (item) =>
@@ -258,7 +222,6 @@ function buildTrapQuestion({ trapMode, vocabPool, allVocab, usedKeys }) {
   const trapOptions = [];
   const usedOptionKeys = new Set([target.hanzi]);
 
-  // Ưu tiên thêm các từ từ kho có cùng sylKey nhưng khác từ/nghĩa
   for (const sameItem of sameSyllableMatches) {
     if (!usedOptionKeys.has(sameItem.hanzi)) {
       usedOptionKeys.add(sameItem.hanzi);
@@ -273,7 +236,6 @@ function buildTrapQuestion({ trapMode, vocabPool, allVocab, usedKeys }) {
     }
   }
 
-  // Nếu chưa đủ 3 bẫy đồng âm trong kho, sinh bẫy biến thể thanh điệu từ các từ khác trong kho
   if (trapOptions.length < 3) {
     for (const other of shuffleArray(sourceList)) {
       if (usedOptionKeys.has(other.hanzi)) continue;
@@ -318,7 +280,6 @@ export default function HomophoneTrapGame({
   const [trapMode, setTrapMode] = useState('same_syllable'); // 'same_syllable' | 'odd_one_out'
   const [hidePinyin, setHidePinyin] = useState(true);
   const [hideMeaning, setHideMeaning] = useState(false);
-  const [hideMeaningOnOptions, setHideMeaningOnOptions] = useState(true);
 
   const [phase, setPhase] = useState('setup');
   const [roundIndex, setRoundIndex] = useState(0);
@@ -334,6 +295,11 @@ export default function HomophoneTrapGame({
 
   const usedKeysRef = useRef(new Set());
 
+  const pinyinLookup = useMemo(
+    () => buildPinyinLookup({ vocabPool, allVocab }),
+    [allVocab, vocabPool]
+  );
+
   const totalRounds = Math.max(
     1,
     Number(questionLimit) || DEFAULT_GAME_CONFIG.questionLimits.listen || 8
@@ -346,6 +312,7 @@ export default function HomophoneTrapGame({
         vocabPool,
         allVocab,
         usedKeys: usedKeysRef.current,
+        pinyinLookup,
       });
       setRoundIndex(nextIdx);
       setQuestion(nextQ);
@@ -357,7 +324,7 @@ export default function HomophoneTrapGame({
         `Câu ${nextIdx + 1}/${totalRounds}: ${nextQ.promptLabel}`
       );
     },
-    [allVocab, totalRounds, trapMode, vocabPool]
+    [allVocab, pinyinLookup, totalRounds, trapMode, vocabPool]
   );
 
   const handleStart = () => {
@@ -373,6 +340,9 @@ export default function HomophoneTrapGame({
       if (phase !== 'playing' || !question) return;
 
       const rightOpt = question.options.find((o) => o.isCorrect);
+      const rightPinyin =
+        toReadableText(rightOpt?.pinyin) ||
+        autoDetectHanziPinyin(rightOpt?.hanzi, pinyinLookup);
 
       if (isCorrect) {
         const nextStreak = streak + 1;
@@ -393,7 +363,7 @@ export default function HomophoneTrapGame({
         setStatusTone('success');
         setStatusMessage(
           customMsg ||
-            `Phá bẫy thành công! ${rightOpt?.hanzi} (${rightOpt?.pinyin}) — ${rightOpt?.meaning} (+${earned} điểm)`
+            `Phá bẫy thành công! ${rightOpt?.hanzi} (${rightPinyin}) — ${rightOpt?.meaning} (+${earned} điểm)`
         );
       } else {
         playSfx('wrong');
@@ -402,11 +372,11 @@ export default function HomophoneTrapGame({
         setStatusTone('error');
         setStatusMessage(
           customMsg ||
-            `Sập bẫy rồi! Đáp án đúng: ${rightOpt?.hanzi} (${rightOpt?.pinyin}) — ${rightOpt?.meaning}`
+            `Sập bẫy rồi! Đáp án đúng: ${rightOpt?.hanzi} (${rightPinyin}) — ${rightOpt?.meaning}`
         );
       }
     },
-    [onAddScore, phase, question, streak]
+    [onAddScore, phase, pinyinLookup, question, streak]
   );
 
   useEffect(() => {
@@ -426,11 +396,14 @@ export default function HomophoneTrapGame({
   useEffect(() => {
     if (phase !== 'playing' || timeLeft > 0 || !question) return;
     const rightOpt = question.options.find((o) => o.isCorrect);
+    const rightPinyin =
+      toReadableText(rightOpt?.pinyin) ||
+      autoDetectHanziPinyin(rightOpt?.hanzi, pinyinLookup);
     concludeRound(
       false,
-      `Hết giờ! Đáp án đúng: ${rightOpt?.hanzi} (${rightOpt?.pinyin}) — ${rightOpt?.meaning}`
+      `Hết giờ! Đáp án đúng: ${rightOpt?.hanzi} (${rightPinyin}) — ${rightOpt?.meaning}`
     );
-  }, [concludeRound, phase, question, timeLeft]);
+  }, [concludeRound, phase, pinyinLookup, question, timeLeft]);
 
   const handleSelectOption = useCallback(
     (idx) => {
@@ -686,15 +659,15 @@ export default function HomophoneTrapGame({
       )}
 
       {/* Khung gợi ý mục tiêu phá bẫy */}
-      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 text-center space-y-2">
+      <div className="rounded-3xl bg-linear-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 text-center space-y-2">
         <div className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
           {question?.target?.category} • {question?.promptSub}
         </div>
 
         <div className="text-2xl sm:text-3xl font-black text-white">
-            {question?.mode === 'same_syllable'
-                ? question?.target?.meaning
-                : question?.promptLabel}
+          {question?.mode === 'same_syllable'
+            ? question?.target?.meaning
+            : question?.promptLabel}
         </div>
 
         {question?.mode === 'same_syllable' && hideMeaning && phase !== 'answered' && (
@@ -721,6 +694,9 @@ export default function HomophoneTrapGame({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {question?.options?.map((opt, idx) => {
           const isChosen = selectedIdx === idx;
+          const displayOptPinyin =
+            toReadableText(opt.pinyin) || autoDetectHanziPinyin(opt.hanzi, pinyinLookup);
+
           let cardClass =
             'bg-slate-50 hover:bg-indigo-50 border-slate-200 text-indigo-950';
 
@@ -749,13 +725,13 @@ export default function HomophoneTrapGame({
                   {OPTION_LABELS[idx]}
                 </span>
                 <div className="min-w-0">
-                    <div className="text-2xl font-black">{opt.hanzi}</div>
-                    {(!hidePinyin || phase === 'answered') && opt.pinyin && (
-                        <div className="text-xs font-bold text-sky-700">{opt.pinyin}</div>
-                    )}
-                    {phase === 'answered' && opt.meaning && (
-                        <div className="text-xs text-slate-600 truncate">{opt.meaning}</div>
-                    )}
+                  <div className="text-2xl font-black">{opt.hanzi}</div>
+                  {(!hidePinyin || phase === 'answered') && displayOptPinyin && (
+                    <div className="text-xs font-bold text-sky-700">{displayOptPinyin}</div>
+                  )}
+                  {phase === 'answered' && opt.meaning && (
+                    <div className="text-xs text-slate-600 truncate">{opt.meaning}</div>
+                  )}
                 </div>
               </div>
 
