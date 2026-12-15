@@ -506,7 +506,7 @@ export default function CategoryBlitzGame({
       )}
 
       {/* Bảng mục tiêu chủ đề */}
-      <div className="rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-3xl bg-linear-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
             Chủ đề mục tiêu cần truy tìm

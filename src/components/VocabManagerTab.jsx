@@ -16,6 +16,11 @@ import {
 } from 'lucide-react';
 import { speakChinese, playSfx } from '../utils/soundEffects';
 import { normalizePinyin } from '../utils/gameHelpers';
+import {
+  toReadableText,
+  buildPinyinLookup,
+  autoDetectHanziPinyin,
+} from '../utils/pinyinLookup';
 
 const CATEGORY_OPTIONS = ['Hoa quả', 'Động vật', 'Thiên nhiên', 'Đồ vật', 'Đồ ăn'];
 const ITEMS_PER_PAGE = 16;
@@ -39,8 +44,14 @@ function pickField(row, keys = []) {
   return '';
 }
 
+function sanitizeExplicitPinyin(rawPinyin) {
+  const cleaned = toReadableText(rawPinyin);
+  if (!cleaned || cleaned.toLowerCase() === 'pinyin') return '';
+  return cleaned;
+}
+
 export default function VocabManagerTab({
-  vocabList,
+  vocabList = [],
   onAddVocab,
   onEditVocab,
   onDeleteVocab,
@@ -71,6 +82,17 @@ export default function VocabManagerTab({
   const [filterCategory, setFilterCategory] = useState('Tất cả');
   const [currentPage, setCurrentPage] = useState(1);
 
+  const pinyinLookup = useMemo(
+    () => buildPinyinLookup({ allVocab: vocabList }),
+    [vocabList]
+  );
+
+  const resolveItemPinyin = (hanzi, explicitPinyin) => {
+    const cleanHanzi = toReadableText(hanzi);
+    const cleanPinyin = sanitizeExplicitPinyin(explicitPinyin);
+    return cleanPinyin || autoDetectHanziPinyin(cleanHanzi, pinyinLookup);
+  };
+
   const allCategories = useMemo(() => {
     const unique = Array.from(new Set(vocabList.map((v) => v.category)));
     return ['Tất cả', ...unique];
@@ -86,15 +108,18 @@ export default function VocabManagerTab({
       }
       if (!q) return true;
 
-      const matchHanzi = item.hanzi.toLowerCase().includes(q);
+      const resolvedPinyin =
+        sanitizeExplicitPinyin(item.pinyin) ||
+        autoDetectHanziPinyin(toReadableText(item.hanzi), pinyinLookup);
+      const matchHanzi = toReadableText(item.hanzi).toLowerCase().includes(q);
       const matchPinyin =
-        item.pinyin.toLowerCase().includes(q) ||
-        (item.pinyinPlain || normalizePinyin(item.pinyin)).includes(qPlain);
-      const matchMeaning = item.meaning.toLowerCase().includes(q);
+        resolvedPinyin.toLowerCase().includes(q) ||
+        normalizePinyin(resolvedPinyin).includes(qPlain);
+      const matchMeaning = toReadableText(item.meaning).toLowerCase().includes(q);
 
       return matchHanzi || matchPinyin || matchMeaning;
     });
-  }, [vocabList, searchQuery, filterCategory]);
+  }, [vocabList, searchQuery, filterCategory, pinyinLookup]);
 
   const totalPages = Math.max(1, Math.ceil(filteredList.length / ITEMS_PER_PAGE));
 
@@ -115,13 +140,17 @@ export default function VocabManagerTab({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!newWord.hanzi.trim() || !newWord.meaning.trim()) return;
+    const hanzi = toReadableText(newWord.hanzi);
+    const meaning = toReadableText(newWord.meaning);
+    if (!hanzi || !meaning) return;
+
+    const resolvedPinyin = resolveItemPinyin(hanzi, newWord.pinyin);
     const item = {
       id: Date.now(),
-      hanzi: newWord.hanzi.trim(),
-      pinyin: newWord.pinyin.trim() || 'pinyin',
-      pinyinPlain: normalizePinyin(newWord.pinyin || newWord.hanzi),
-      meaning: newWord.meaning.trim(),
+      hanzi,
+      pinyin: resolvedPinyin,
+      pinyinPlain: normalizePinyin(resolvedPinyin || hanzi),
+      meaning,
       emoji: newWord.emoji || '🌟',
       category: newWord.category || 'Khác',
     };
@@ -136,7 +165,7 @@ export default function VocabManagerTab({
     setConfirmDeleteId(null);
     setEditDraft({
       hanzi: item.hanzi,
-      pinyin: item.pinyin,
+      pinyin: resolveItemPinyin(item.hanzi, item.pinyin),
       meaning: item.meaning,
       emoji: item.emoji,
       category: item.category,
@@ -149,13 +178,17 @@ export default function VocabManagerTab({
 
   const handleSaveEdit = (e, originalItem) => {
     e.preventDefault();
-    if (!editDraft.hanzi.trim() || !editDraft.meaning.trim()) return;
+    const hanzi = toReadableText(editDraft.hanzi);
+    const meaning = toReadableText(editDraft.meaning);
+    if (!hanzi || !meaning) return;
+
+    const resolvedPinyin = resolveItemPinyin(hanzi, editDraft.pinyin);
     const updated = {
       ...originalItem,
-      hanzi: editDraft.hanzi.trim(),
-      pinyin: editDraft.pinyin.trim() || 'pinyin',
-      pinyinPlain: normalizePinyin(editDraft.pinyin || editDraft.hanzi),
-      meaning: editDraft.meaning.trim(),
+      hanzi,
+      pinyin: resolvedPinyin,
+      pinyinPlain: normalizePinyin(resolvedPinyin || hanzi),
+      meaning,
       emoji: editDraft.emoji.trim() || '🌟',
       category: editDraft.category || 'Khác',
     };
@@ -208,8 +241,8 @@ export default function VocabManagerTab({
       },
       {
         'Tên cột': 'Pinyin',
-        'Bắt buộc': 'Khuyên dùng',
-        'Hướng dẫn': 'Nhập phiên âm Pinyin có thanh điệu (VD: niúnǎi). Có thể để trống.',
+        'Bắt buộc': 'Không',
+        'Hướng dẫn': 'Nhập phiên âm Pinyin có thanh điệu (VD: niúnǎi). Nếu để trống, ứng dụng tự động nhận diện Pinyin từ Chữ Hán.',
       },
       {
         'Tên cột': 'Nghĩa',
@@ -247,7 +280,7 @@ export default function VocabManagerTab({
     const rows = vocabList.map((item, idx) => ({
       STT: idx + 1,
       'Chữ Hán': item.hanzi,
-      Pinyin: item.pinyin,
+      Pinyin: resolveItemPinyin(item.hanzi, item.pinyin),
       Nghĩa: item.meaning,
       Emoji: item.emoji,
       'Chủ đề': item.category,
@@ -281,7 +314,7 @@ export default function VocabManagerTab({
       const rawRows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
 
       const existingByHanzi = new Map(
-        vocabList.map((v) => [v.hanzi.trim(), v])
+        vocabList.map((v) => [toReadableText(v.hanzi), v])
       );
 
       let addedCount = 0;
@@ -289,9 +322,15 @@ export default function VocabManagerTab({
       let skippedCount = 0;
 
       rawRows.forEach((row, index) => {
-        const hanzi = pickField(row, ['Chữ Hán', 'Chu Han', 'hanzi', 'Hanzi', '汉字']);
-        const meaning = pickField(row, ['Nghĩa', 'Nghia', 'meaning', 'Meaning', 'vietnamese']);
-        const pinyin = pickField(row, ['Pinyin', 'pinyin']);
+        const hanzi = toReadableText(
+          pickField(row, ['Chữ Hán', 'Chu Han', 'hanzi', 'Hanzi', '汉字'])
+        );
+        const meaning = toReadableText(
+          pickField(row, ['Nghĩa', 'Nghia', 'meaning', 'Meaning', 'vietnamese'])
+        );
+        const rawPinyin = sanitizeExplicitPinyin(
+          pickField(row, ['Pinyin', 'pinyin'])
+        );
         const emoji = pickField(row, ['Emoji', 'emoji']);
         const category = pickField(row, ['Chủ đề', 'Chu de', 'category', 'Category']);
 
@@ -302,7 +341,10 @@ export default function VocabManagerTab({
 
         const existingItem = existingByHanzi.get(hanzi);
         if (existingItem) {
-          const nextPinyin = pinyin || existingItem.pinyin;
+          const nextPinyin =
+            rawPinyin ||
+            sanitizeExplicitPinyin(existingItem.pinyin) ||
+            autoDetectHanziPinyin(hanzi, pinyinLookup);
           const updatedItem = {
             ...existingItem,
             hanzi,
@@ -316,11 +358,13 @@ export default function VocabManagerTab({
           existingByHanzi.set(hanzi, updatedItem);
           updatedCount += 1;
         } else {
+          const resolvedPinyin =
+            rawPinyin || autoDetectHanziPinyin(hanzi, pinyinLookup);
           const newItem = {
             id: Date.now() + index + Math.floor(Math.random() * 1000),
             hanzi,
-            pinyin: pinyin || 'pinyin',
-            pinyinPlain: normalizePinyin(pinyin || hanzi),
+            pinyin: resolvedPinyin,
+            pinyinPlain: normalizePinyin(resolvedPinyin || hanzi),
             meaning,
             emoji: emoji || '🌟',
             category: category || 'Khác',
@@ -366,7 +410,7 @@ export default function VocabManagerTab({
         <div className="text-xs sm:text-sm text-slate-600">
           <strong>Excel (.xlsx):</strong> hỗ trợ cột{' '}
           <code className="px-1.5 py-0.5 rounded bg-slate-100 text-indigo-700">Chữ Hán</code>,{' '}
-          <code className="px-1.5 py-0.5 rounded bg-slate-100 text-indigo-700">Pinyin</code>,{' '}
+          <code className="px-1.5 py-0.5 rounded bg-slate-100 text-indigo-700">Pinyin</code> (tự nhận diện nếu trống),{' '}
           <code className="px-1.5 py-0.5 rounded bg-slate-100 text-indigo-700">Nghĩa</code>,{' '}
           <code className="px-1.5 py-0.5 rounded bg-slate-100 text-indigo-700">Emoji</code>,{' '}
           <code className="px-1.5 py-0.5 rounded bg-slate-100 text-indigo-700">Chủ đề</code>.
@@ -444,7 +488,7 @@ export default function VocabManagerTab({
         />
         <input
           type="text"
-          placeholder="Pinyin (VD: niúnǎi)"
+          placeholder="Pinyin (tự tạo nếu trống)"
           value={newWord.pinyin}
           onChange={(e) => setNewWord({ ...newWord, pinyin: e.target.value })}
           className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
@@ -536,6 +580,7 @@ export default function VocabManagerTab({
           {paginatedList.map((item) => {
             const isEditing = editingId === item.id;
             const isConfirmingDelete = confirmDeleteId === item.id;
+            const displayPinyin = resolveItemPinyin(item.hanzi, item.pinyin);
 
             if (isEditing) {
               return (
@@ -566,7 +611,7 @@ export default function VocabManagerTab({
                     type="text"
                     value={editDraft.pinyin}
                     onChange={(e) => setEditDraft({ ...editDraft, pinyin: e.target.value })}
-                    placeholder="Pinyin"
+                    placeholder="Pinyin (tự tạo nếu trống)"
                     className="px-3 py-1.5 rounded-xl border border-indigo-200 bg-white text-sm"
                   />
 
@@ -623,7 +668,9 @@ export default function VocabManagerTab({
                 </span>
                 <span className="text-4xl">{item.emoji}</span>
                 <div className="text-2xl font-bold text-indigo-900">{item.hanzi}</div>
-                <div className="text-sm font-medium text-sky-600">{item.pinyin}</div>
+                {displayPinyin && (
+                  <div className="text-sm font-medium text-sky-600">{displayPinyin}</div>
+                )}
                 <div className="text-sm text-slate-600">{item.meaning}</div>
 
                 <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5">

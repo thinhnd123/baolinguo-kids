@@ -1,13 +1,24 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Volume2, Eye, EyeOff, RotateCcw, Sparkles, Flame } from 'lucide-react';
 import { DEFAULT_GAME_CONFIG } from '../config/gameConfig';
 import { fireCelebration, shuffleArray } from '../utils/gameHelpers';
 import { playSfx, speakChinese } from '../utils/soundEffects';
+import {
+  toReadableText,
+  buildPinyinLookup,
+  autoDetectHanziPinyin,
+} from '../utils/pinyinLookup';
 import GameSummaryModal from './GameSummaryModal';
 
 const HOLE_COUNT = 6;
 const POP_INTERVAL_MS = 950;
 const POP_DURATION_MS = 1650;
+
+function sanitizeExplicitPinyin(rawPinyin) {
+  const cleaned = toReadableText(rawPinyin);
+  if (!cleaned || cleaned.toLowerCase() === 'pinyin') return '';
+  return cleaned;
+}
 
 function buildQuestionQueue(vocabPool, allVocab, limit, allowRepeatIfShort) {
   const basePool =
@@ -42,11 +53,12 @@ function buildQuestionQueue(vocabPool, allVocab, limit, allowRepeatIfShort) {
 function buildDistractorPool(targetItem, vocabPool, allVocab) {
   const combined = [...(vocabPool || []), ...(allVocab || [])];
   const uniqueByHanzi = [];
-  const seenHanzi = new Set([targetItem.hanzi]);
+  const seenHanzi = new Set([toReadableText(targetItem?.hanzi)]);
 
   for (const item of shuffleArray(combined)) {
-    if (item && item.hanzi && !seenHanzi.has(item.hanzi)) {
-      seenHanzi.add(item.hanzi);
+    const hanzi = toReadableText(item?.hanzi);
+    if (item && hanzi && !seenHanzi.has(hanzi)) {
+      seenHanzi.add(hanzi);
       uniqueByHanzi.push(item);
     }
   }
@@ -64,7 +76,7 @@ export default function WhackHanziGame({
 }) {
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [activeMoles, setActiveMoles] = useState({}); // { [holeIndex]: { id, hanzi, pinyin, isTarget, status: 'up' | 'hit' | 'miss' } }
+  const [activeMoles, setActiveMoles] = useState({}); // { [holeIndex]: { token, hanzi, pinyin, isTarget, status: 'up' | 'hit' | 'miss' } }
   const [statusMessage, setStatusMessage] = useState('');
   const [hidePinyin, setHidePinyin] = useState(false);
   const [correctCount, setCorrectCount] = useState(0);
@@ -76,6 +88,22 @@ export default function WhackHanziGame({
   const timersRef = useRef([]);
   const spawnerRef = useRef(null);
   const currentQuestion = questions[currentIndex] || null;
+
+  const pinyinLookup = useMemo(
+    () => buildPinyinLookup({ vocabPool, allVocab }),
+    [allVocab, vocabPool]
+  );
+
+  const resolveMolePinyin = useCallback(
+    (item) => {
+      const hanzi = toReadableText(item?.hanzi);
+      return (
+        sanitizeExplicitPinyin(item?.pinyin) ||
+        autoDetectHanziPinyin(hanzi, pinyinLookup)
+      );
+    },
+    [pinyinLookup]
+  );
 
   const clearAllTimers = useCallback(() => {
     if (spawnerRef.current) {
@@ -113,8 +141,9 @@ export default function WhackHanziGame({
     setIsAdvancing(false);
     setIsFinished(false);
 
-    if (nextQueue[0]?.hanzi) {
-      speakChinese(nextQueue[0].hanzi);
+    const firstHanzi = toReadableText(nextQueue[0]?.hanzi);
+    if (firstHanzi) {
+      speakChinese(firstHanzi);
     }
   }, [allowRepeatIfShort, allVocab, clearAllTimers, questionLimit, vocabPool]);
 
@@ -142,7 +171,9 @@ export default function WhackHanziGame({
         );
         if (!availableIndices.length) return prev;
 
-        const hasVisibleTarget = Object.values(prev).some((mole) => mole.isTarget && mole.status === 'up');
+        const hasVisibleTarget = Object.values(prev).some(
+          (mole) => mole.isTarget && mole.status === 'up'
+        );
         const chosenHole = shuffleArray(availableIndices)[0];
         const useTarget = !hasVisibleTarget || Math.random() < 0.42;
 
@@ -151,13 +182,15 @@ export default function WhackHanziGame({
           chosenItem = distractors[Math.floor(Math.random() * distractors.length)];
         }
 
+        const hanzi = toReadableText(chosenItem?.hanzi);
+        const pinyin = resolveMolePinyin(chosenItem);
         const moleToken = `${currentQuestion.roundKey}-${chosenHole}-${Date.now()}-${Math.random()}`;
         const nextState = {
           ...prev,
           [chosenHole]: {
             token: moleToken,
-            hanzi: chosenItem.hanzi,
-            pinyin: chosenItem.pinyin,
+            hanzi,
+            pinyin,
             isTarget: Boolean(useTarget),
             status: 'up',
           },
@@ -186,26 +219,37 @@ export default function WhackHanziGame({
         spawnerRef.current = null;
       }
     };
-  }, [allVocab, currentQuestion, isAdvancing, isFinished, scheduleTimeout, vocabPool]);
+  }, [
+    allVocab,
+    currentQuestion,
+    isAdvancing,
+    isFinished,
+    resolveMolePinyin,
+    scheduleTimeout,
+    vocabPool,
+  ]);
 
   const handleWhackMole = (holeIndex, mole) => {
     if (!mole || mole.status !== 'up' || isAdvancing || isFinished || !currentQuestion) {
       return;
     }
 
+    const targetHanzi = toReadableText(currentQuestion.hanzi);
+    const targetMeaning = toReadableText(currentQuestion.meaning);
+
     if (mole.isTarget) {
       const nextStreak = hitStreak + 1;
       const earned = 15 + Math.min(15, (nextStreak - 1) * 5);
 
       playSfx('correct');
-      speakChinese(currentQuestion.hanzi);
+      if (targetHanzi) speakChinese(targetHanzi);
       setHitStreak(nextStreak);
       setCorrectCount((c) => c + 1);
       setSessionScore((s) => s + earned);
       if (typeof onAddScore === 'function') {
         onAddScore(earned);
       }
-      setStatusMessage(`Chính xác! "${currentQuestion.hanzi}" (+${earned} điểm)`);
+      setStatusMessage(`Chính xác! "${targetHanzi}" (+${earned} điểm)`);
       setIsAdvancing(true);
 
       setActiveMoles((prev) => ({
@@ -225,15 +269,16 @@ export default function WhackHanziGame({
           setStatusMessage('');
           setIsAdvancing(false);
           setCurrentIndex(nextIdx);
-          if (questions[nextIdx]?.hanzi) {
-            speakChinese(questions[nextIdx].hanzi);
+          const nextHanzi = toReadableText(questions[nextIdx]?.hanzi);
+          if (nextHanzi) {
+            speakChinese(nextHanzi);
           }
         }
       }, 650);
     } else {
       playSfx('wrong');
       setHitStreak(0);
-      setStatusMessage(`Chưa đúng! Thử tìm "${currentQuestion.hanzi}" (${currentQuestion.meaning})`);
+      setStatusMessage(`Chưa đúng! Thử tìm "${targetHanzi}" (${targetMeaning})`);
 
       setActiveMoles((prev) => ({
         ...prev,
@@ -274,6 +319,10 @@ export default function WhackHanziGame({
       />
     );
   }
+
+  const questionHanzi = toReadableText(currentQuestion.hanzi);
+  const questionMeaning = toReadableText(currentQuestion.meaning);
+  const questionCategory = toReadableText(currentQuestion.category) || 'Chung';
 
   return (
     <div className="bg-white rounded-3xl p-6 sm:p-8 border border-indigo-100 shadow-sm space-y-6">
@@ -325,17 +374,17 @@ export default function WhackHanziGame({
           </div>
           <div>
             <span className="text-xs font-semibold text-indigo-600">
-              Chủ đề: {currentQuestion.category || 'Chung'}
+              Chủ đề: {questionCategory}
             </span>
             <h2 className="text-xl sm:text-2xl font-extrabold text-indigo-950">
-              {currentQuestion.meaning}
+              {questionMeaning}
             </h2>
           </div>
         </div>
 
         <button
           type="button"
-          onClick={() => speakChinese(currentQuestion.hanzi)}
+          onClick={() => questionHanzi && speakChinese(questionHanzi)}
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-2xs transition cursor-pointer"
         >
           <Volume2 className="w-4 h-4" />
@@ -359,6 +408,7 @@ export default function WhackHanziGame({
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
         {Array.from({ length: HOLE_COUNT }, (_, holeIndex) => {
           const mole = activeMoles[holeIndex];
+          const displayMolePinyin = mole ? resolveMolePinyin(mole) : '';
 
           let moleClasses =
             'bg-white border-indigo-200 text-indigo-950 hover:border-indigo-400 hover:-translate-y-0.5';
@@ -389,9 +439,9 @@ export default function WhackHanziGame({
                   <span className="text-2xl sm:text-3xl font-black leading-tight">
                     {mole.hanzi}
                   </span>
-                  {!hidePinyin && (
+                  {!hidePinyin && displayMolePinyin && (
                     <span className="text-xs font-semibold text-sky-600 mt-1">
-                      {mole.pinyin}
+                      {displayMolePinyin}
                     </span>
                   )}
                 </button>

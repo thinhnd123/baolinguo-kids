@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Crown,
   Volume2,
@@ -14,6 +14,11 @@ import {
 } from 'lucide-react';
 import { speakChinese, playSfx } from '../utils/soundEffects';
 import { shuffleArray, fireCelebration } from '../utils/gameHelpers';
+import {
+  toReadableText,
+  buildPinyinLookup,
+  autoDetectHanziPinyin,
+} from '../utils/pinyinLookup';
 import GameSummaryModal from './GameSummaryModal';
 
 const PRIZE_LADDER = [
@@ -31,26 +36,42 @@ const PRIZE_LADDER = [
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 
-function createMillionaireQuestion(target, distractorPool, levelIndex) {
+function resolveVocabPinyin(item, pinyinLookup) {
+  const direct = toReadableText(item?.pinyin);
+  if (direct) return direct;
+  const hanzi = toReadableText(item?.hanzi);
+  return autoDetectHanziPinyin(hanzi, pinyinLookup);
+}
+
+function createMillionaireQuestion(target, distractorPool, levelIndex, pinyinLookup) {
   const others = shuffleArray(distractorPool.filter((v) => v.id !== target.id)).slice(0, 3);
   const rawChoices = shuffleArray([target, ...others]);
+  const targetHanzi = toReadableText(target?.hanzi);
+  const targetPinyin = resolveVocabPinyin(target, pinyinLookup);
+  const targetMeaning = toReadableText(target?.meaning);
 
   // Tầng 1 (câu 1-3): Cho nghĩa + emoji + âm thanh -> chọn Chữ Hán + Pinyin
   if (levelIndex <= 2) {
     return {
       target,
+      targetHanzi,
+      targetPinyin,
+      targetMeaning,
       tier: 1,
       promptTitle: 'Nghe & nhìn nghĩa, chọn đúng từ tiếng Trung tương ứng:',
-      mainDisplay: target.meaning,
+      mainDisplay: targetMeaning,
       subDisplay: target.emoji || '💡',
       canPlayAudio: true,
       autoSpeak: true,
-      choices: rawChoices.map((item) => ({
-        id: item.id,
-        primary: item.hanzi,
-        secondary: item.pinyin,
-        isCorrect: item.id === target.id,
-      })),
+      choices: rawChoices.map((item) => {
+        const hanzi = toReadableText(item.hanzi);
+        return {
+          id: item.id,
+          primary: hanzi,
+          secondary: resolveVocabPinyin(item, pinyinLookup),
+          isCorrect: item.id === target.id,
+        };
+      }),
     };
   }
 
@@ -58,15 +79,18 @@ function createMillionaireQuestion(target, distractorPool, levelIndex) {
   if (levelIndex <= 6) {
     return {
       target,
+      targetHanzi,
+      targetPinyin,
+      targetMeaning,
       tier: 2,
       promptTitle: 'Nhìn chữ Hán (đã ẩn Pinyin) và chọn đúng nghĩa tiếng Việt:',
-      mainDisplay: target.hanzi,
-      subDisplay: `Chủ đề: ${target.category || 'Chung'}`,
+      mainDisplay: targetHanzi,
+      subDisplay: `Chủ đề: ${toReadableText(target.category) || 'Chung'}`,
       canPlayAudio: true,
       autoSpeak: true,
       choices: rawChoices.map((item) => ({
         id: item.id,
-        primary: item.meaning,
+        primary: toReadableText(item.meaning),
         secondary: item.emoji || '',
         isCorrect: item.id === target.id,
       })),
@@ -76,24 +100,29 @@ function createMillionaireQuestion(target, distractorPool, levelIndex) {
   // Tầng 3 (câu 8-10): Chỉ cho Chữ Hán (tắt tự đọc) -> chọn đúng Pinyin + Nghĩa
   return {
     target,
+    targetHanzi,
+    targetPinyin,
+    targetMeaning,
     tier: 3,
     promptTitle: 'Thử thách cao cấp: Chọn đúng Pinyin và nghĩa của chữ Hán này:',
-    mainDisplay: target.hanzi,
+    mainDisplay: targetHanzi,
     subDisplay: 'Không tự phát âm ở chặng về đích',
     canPlayAudio: false,
     autoSpeak: false,
     choices: rawChoices.map((item) => ({
       id: item.id,
-      primary: item.pinyin,
-      secondary: item.meaning,
+      primary: resolveVocabPinyin(item, pinyinLookup),
+      secondary: toReadableText(item.meaning),
       isCorrect: item.id === target.id,
     })),
   };
 }
 
-function buildMillionaireRun(pool = [], allPool = []) {
-  const base = pool.length >= 4 ? pool : allPool;
-  const distractorSource = allPool.length >= 4 ? allPool : base;
+function buildMillionaireRun(pool = [], allPool = [], pinyinLookup) {
+  const safePool = Array.isArray(pool) ? pool : [];
+  const safeAllPool = Array.isArray(allPool) ? allPool : [];
+  const base = safePool.length >= 4 ? safePool : safeAllPool;
+  const distractorSource = safeAllPool.length >= 4 ? safeAllPool : base;
   if (base.length < 4) return [];
 
   const pickedTargets = [];
@@ -106,7 +135,7 @@ function buildMillionaireRun(pool = [], allPool = []) {
   }
 
   return pickedTargets.map((target, idx) =>
-    createMillionaireQuestion(target, distractorSource, idx)
+    createMillionaireQuestion(target, distractorSource, idx, pinyinLookup)
   );
 }
 
@@ -134,9 +163,14 @@ export default function MillionaireGame({
 
   const speakTimerRef = useRef(null);
 
-  const startNewGame = () => {
+  const pinyinLookup = useMemo(
+    () => buildPinyinLookup({ vocabPool, allVocab }),
+    [allVocab, vocabPool]
+  );
+
+  const startNewGame = useCallback(() => {
     if (speakTimerRef.current) clearTimeout(speakTimerRef.current);
-    const built = buildMillionaireRun(vocabPool, allVocab);
+    const built = buildMillionaireRun(vocabPool, allVocab, pinyinLookup);
     setQuestions(built);
     setCurrentIndex(0);
     setFeedback(null);
@@ -152,15 +186,14 @@ export default function MillionaireGame({
     setSummaryTitle('Tổng kết Đấu Trường Triệu Phú');
     setCorrectCount(0);
     setSessionKey((k) => k + 1);
-  };
+  }, [allVocab, pinyinLookup, vocabPool]);
 
   useEffect(() => {
     startNewGame();
     return () => {
       if (speakTimerRef.current) clearTimeout(speakTimerRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vocabPool, allVocab]);
+  }, [startNewGame]);
 
   const currentQuestion = questions[currentIndex] || null;
   const currentLadder = PRIZE_LADDER[currentIndex] || PRIZE_LADDER[0];
@@ -169,7 +202,9 @@ export default function MillionaireGame({
     if (isFinished || !currentQuestion || !currentQuestion.autoSpeak) return;
     if (speakTimerRef.current) clearTimeout(speakTimerRef.current);
     speakTimerRef.current = setTimeout(() => {
-      speakChinese(currentQuestion.target.hanzi, 0.9);
+      if (currentQuestion.targetHanzi) {
+        speakChinese(currentQuestion.targetHanzi, 0.9);
+      }
     }, 220);
 
     return () => {
@@ -256,7 +291,8 @@ export default function MillionaireGame({
     const newQ = createMillionaireQuestion(
       replacementTarget,
       distractorSource,
-      currentIndex
+      currentIndex,
+      pinyinLookup
     );
 
     setQuestions((prev) => prev.map((q, idx) => (idx === currentIndex ? newQ : q)));
@@ -265,8 +301,8 @@ export default function MillionaireGame({
     setLifelines((prev) => ({ ...prev, swapQuestion: false }));
     playSfx('powerup');
 
-    if (newQ.autoSpeak) {
-      speakChinese(newQ.target.hanzi, 0.9);
+    if (newQ.autoSpeak && newQ.targetHanzi) {
+      speakChinese(newQ.targetHanzi, 0.9);
     }
   };
 
@@ -277,7 +313,6 @@ export default function MillionaireGame({
       (c) => !eliminatedIds.includes(c.id)
     );
 
-    // Tỉ lệ lớp trả lời đúng giảm nhẹ ở các câu cuối cho chân thực
     const baseCorrectShare =
       currentIndex <= 2 ? 72 : currentIndex <= 6 ? 58 : 46;
     const correctShare = Math.min(
@@ -316,7 +351,7 @@ export default function MillionaireGame({
   const handleSelectChoice = (choice) => {
     if (feedback || eliminatedIds.includes(choice.id)) return;
 
-    const { target } = currentQuestion;
+    const { targetHanzi, targetPinyin, targetMeaning } = currentQuestion;
     if (choice.isCorrect) {
       playSfx('correct');
       fireCelebration();
@@ -324,15 +359,17 @@ export default function MillionaireGame({
       setFeedback({
         correct: true,
         chosenId: choice.id,
-        message: `Chính xác! Bạn đã chinh phục mốc ${currentLadder.points} điểm (${target.hanzi} — ${target.pinyin}: ${target.meaning}).`,
+        message: `Chính xác! Bạn đã chinh phục mốc ${currentLadder.points} điểm (${targetHanzi}${targetPinyin ? ` — ${targetPinyin}` : ''}: ${targetMeaning}).`,
       });
-      speakChinese(target.hanzi, 0.9);
+      if (targetHanzi) {
+        speakChinese(targetHanzi, 0.9);
+      }
     } else {
       playSfx('wrong');
       setFeedback({
         correct: false,
         chosenId: choice.id,
-        message: `Rất tiếc! Đáp án đúng là ${target.hanzi} (${target.pinyin}) — ${target.meaning}. Điểm bảo toàn của bạn: ${safeFallbackScore} điểm.`,
+        message: `Rất tiếc! Đáp án đúng là ${targetHanzi}${targetPinyin ? ` (${targetPinyin})` : ''} — ${targetMeaning}. Điểm bảo toàn của bạn: ${safeFallbackScore} điểm.`,
       });
     }
   };
@@ -501,10 +538,10 @@ export default function MillionaireGame({
               {currentQuestion.subDisplay}
             </span>
 
-            {currentQuestion.canPlayAudio && (
+            {currentQuestion.canPlayAudio && currentQuestion.targetHanzi && (
               <button
                 type="button"
-                onClick={() => speakChinese(currentQuestion.target.hanzi, 0.9)}
+                onClick={() => speakChinese(currentQuestion.targetHanzi, 0.9)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-400 hover:bg-amber-300 text-indigo-950 text-xs font-extrabold cursor-pointer transition"
               >
                 <Volume2 className="w-3.5 h-3.5" /> Nghe phát âm
@@ -587,8 +624,8 @@ export default function MillionaireGame({
                 {!feedback.correct
                   ? 'Xem kết quả'
                   : currentIndex + 1 >= PRIZE_LADDER.length
-                  ? 'Nhận cúp Triệu Phú'
-                  : 'Leo mốc tiếp'}
+                    ? 'Nhận cúp Triệu Phú'
+                    : 'Leo mốc tiếp'}
               </span>
               <ArrowRight className="w-4 h-4" />
             </button>

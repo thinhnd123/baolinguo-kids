@@ -2,6 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Volume2, ArrowRight, RotateCcw } from 'lucide-react';
 import { speakChinese, playSfx } from '../utils/soundEffects';
 import { normalizePinyin, fireCelebration, shuffleArray } from '../utils/gameHelpers';
+import {
+  toReadableText,
+  buildPinyinLookup,
+  autoDetectHanziPinyin,
+} from '../utils/pinyinLookup';
 import { DEFAULT_GAME_CONFIG } from '../config/gameConfig';
 import GameSummaryModal from './GameSummaryModal';
 
@@ -13,6 +18,12 @@ const TONE_MARKS = [
   'ū', 'ú', 'ǔ', 'ù',
   'ǖ', 'ǘ', 'ǚ', 'ǜ',
 ];
+
+function sanitizeExplicitPinyin(rawPinyin) {
+  const cleaned = toReadableText(rawPinyin);
+  if (!cleaned || cleaned.toLowerCase() === 'pinyin') return '';
+  return cleaned;
+}
 
 function buildQuestionQueue(pool = [], limit = 10, allowRepeat = true) {
   if (!pool.length) return [];
@@ -35,7 +46,8 @@ function buildQuestionQueue(pool = [], limit = 10, allowRepeat = true) {
 }
 
 export default function TypingPinyinGame({
-  vocabPool,
+  vocabPool = [],
+  allVocab = [],
   questionLimit = DEFAULT_GAME_CONFIG.questionLimits.typing,
   allowRepeatIfShort = DEFAULT_GAME_CONFIG.allowRepeatIfShort,
   onAddScore,
@@ -48,6 +60,11 @@ export default function TypingPinyinGame({
   const [isFinished, setIsFinished] = useState(false);
   const [sessionScore, setSessionScore] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
+
+  const pinyinLookup = useMemo(
+    () => buildPinyinLookup({ vocabPool, allVocab }),
+    [allVocab, vocabPool]
+  );
 
   const questions = useMemo(
     () => buildQuestionQueue(vocabPool, questionLimit, allowRepeatIfShort),
@@ -92,16 +109,28 @@ export default function TypingPinyinGame({
   const currentTypingWord = questions[typingIndex];
   if (!currentTypingWord) return null;
 
-  const progressPercent = Math.round(((typingIndex + (typingStatus === 'correct' ? 1 : 0)) / questions.length) * 100);
+  const displayHanzi = toReadableText(currentTypingWord.hanzi);
+  const displayMeaning = toReadableText(currentTypingWord.meaning);
+  const resolvedPinyin =
+    sanitizeExplicitPinyin(currentTypingWord.pinyin) ||
+    autoDetectHanziPinyin(displayHanzi, pinyinLookup);
+  const resolvedPinyinPlain =
+    normalizePinyin(resolvedPinyin) ||
+    normalizePinyin(currentTypingWord.pinyinPlain);
+
+  const progressPercent = Math.round(
+    ((typingIndex + (typingStatus === 'correct' ? 1 : 0)) / questions.length) * 100
+  );
 
   const handleCheckTyping = (e) => {
     e.preventDefault();
     if (!currentTypingWord || !userInput.trim() || typingStatus === 'correct') return;
     const cleanGuess = normalizePinyin(userInput);
     const matchPinyin =
-      cleanGuess === normalizePinyin(currentTypingWord.pinyinPlain || currentTypingWord.pinyin);
+      Boolean(resolvedPinyinPlain) && cleanGuess === resolvedPinyinPlain;
     const matchMeaning =
-      userInput.trim().toLowerCase() === currentTypingWord.meaning.toLowerCase();
+      Boolean(displayMeaning) &&
+      userInput.trim().toLowerCase() === displayMeaning.toLowerCase();
 
     if (matchPinyin || matchMeaning) {
       playSfx('correct');
@@ -110,7 +139,7 @@ export default function TypingPinyinGame({
       setSessionScore((s) => s + 15);
       setCorrectCount((c) => c + 1);
       onAddScore(15);
-      speakChinese(currentTypingWord.hanzi);
+      if (displayHanzi) speakChinese(displayHanzi);
     } else {
       playSfx('wrong');
       setTypingStatus('wrong');
@@ -159,11 +188,11 @@ export default function TypingPinyinGame({
       <div className="space-y-2">
         <div className="text-6xl">{currentTypingWord.emoji}</div>
         <div className="text-5xl font-extrabold text-indigo-950 tracking-wide">
-          {currentTypingWord.hanzi}
+          {displayHanzi}
         </div>
         <button
           type="button"
-          onClick={() => speakChinese(currentTypingWord.hanzi)}
+          onClick={() => displayHanzi && speakChinese(displayHanzi)}
           className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 text-sky-700 text-xs font-semibold cursor-pointer"
         >
           <Volume2 className="w-3.5 h-3.5" /> Nghe phát âm
@@ -205,8 +234,14 @@ export default function TypingPinyinGame({
       {typingStatus === 'correct' && (
         <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-between gap-3">
           <div className="text-left text-sm font-semibold">
-            Chính xác! {currentTypingWord.hanzi} —{' '}
-            <span className="text-sky-700">{currentTypingWord.pinyin}</span> ({currentTypingWord.meaning})
+            Chính xác! {displayHanzi}
+            {resolvedPinyin && (
+              <>
+                {' — '}
+                <span className="text-sky-700">{resolvedPinyin}</span>
+              </>
+            )}{' '}
+            ({displayMeaning})
           </div>
           <button
             onClick={handleNextTyping}
@@ -221,7 +256,9 @@ export default function TypingPinyinGame({
       {typingStatus === 'wrong' && (
         <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center justify-between gap-3">
           <div className="text-left text-sm">
-            Thử lại nhé! Đáp án: <strong>{currentTypingWord.pinyin}</strong> ({currentTypingWord.meaning})
+            Thử lại nhé! Đáp án:{' '}
+            {resolvedPinyin && <strong>{resolvedPinyin}</strong>}
+            {resolvedPinyin && displayMeaning ? ' ' : ''}({displayMeaning})
           </div>
           <button
             onClick={handleNextTyping}
