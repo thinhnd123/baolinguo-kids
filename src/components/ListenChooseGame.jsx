@@ -2,8 +2,19 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Volume2, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
 import { speakChinese, playSfx } from '../utils/soundEffects';
 import { shuffleArray, fireCelebration } from '../utils/gameHelpers';
+import {
+  toReadableText,
+  buildPinyinLookup,
+  autoDetectHanziPinyin,
+} from '../utils/pinyinLookup';
 import { DEFAULT_GAME_CONFIG } from '../config/gameConfig';
 import GameSummaryModal from './GameSummaryModal';
+
+function sanitizeExplicitPinyin(rawPinyin) {
+  const cleaned = toReadableText(rawPinyin);
+  if (!cleaned || cleaned.toLowerCase() === 'pinyin') return '';
+  return cleaned;
+}
 
 function buildQuestionQueue(pool = [], limit = 10, allowRepeat = true) {
   if (!pool.length) return [];
@@ -26,9 +37,9 @@ function buildQuestionQueue(pool = [], limit = 10, allowRepeat = true) {
 }
 
 export default function ListenChooseGame({
-  vocabPool,
-  allVocab,
-  streak,
+  vocabPool = [],
+  allVocab = [],
+  streak = 0,
   questionLimit = DEFAULT_GAME_CONFIG.questionLimits.listen,
   allowRepeatIfShort = DEFAULT_GAME_CONFIG.allowRepeatIfShort,
   onCorrectScore,
@@ -46,6 +57,11 @@ export default function ListenChooseGame({
 
   const nextTimerRef = useRef(null);
   const speakTimerRef = useRef(null);
+
+  const pinyinLookup = useMemo(
+    () => buildPinyinLookup({ vocabPool, allVocab }),
+    [allVocab, vocabPool]
+  );
 
   const clearTimers = () => {
     if (nextTimerRef.current) {
@@ -78,8 +94,9 @@ export default function ListenChooseGame({
     setListenOptions(shuffleArray([target, ...distractors]));
     setListenFeedback(null);
 
+    const targetHanzi = toReadableText(target.hanzi);
     speakTimerRef.current = setTimeout(() => {
-      speakChinese(target.hanzi);
+      if (targetHanzi) speakChinese(targetHanzi);
     }, 220);
   };
 
@@ -132,6 +149,26 @@ export default function ListenChooseGame({
 
   if (!listenTarget) return null;
 
+  const targetHanzi = toReadableText(listenTarget.hanzi);
+  const targetMeaning = toReadableText(listenTarget.meaning);
+  const targetPinyin =
+    sanitizeExplicitPinyin(listenTarget.pinyin) ||
+    autoDetectHanziPinyin(targetHanzi, pinyinLookup);
+
+  const scheduleAdvanceAfterAnswer = (delayMs) => {
+    if (nextTimerRef.current) {
+      clearTimeout(nextTimerRef.current);
+    }
+    nextTimerRef.current = setTimeout(() => {
+      const nextIdx = questionIndex + 1;
+      if (nextIdx >= questions.length) {
+        setIsFinished(true);
+      } else {
+        setQuestionIndex(nextIdx);
+      }
+    }, delayMs);
+  };
+
   const handleChooseListenOption = (option) => {
     if (listenFeedback || !listenTarget || isFinished) return;
 
@@ -141,27 +178,20 @@ export default function ListenChooseGame({
       fireCelebration();
       setListenFeedback({
         correct: true,
-        message: `Giỏi quá! ${listenTarget.hanzi} (${listenTarget.pinyin}) = ${listenTarget.meaning}`,
+        message: `Giỏi quá! ${targetHanzi}${targetPinyin ? ` (${targetPinyin})` : ''} = ${targetMeaning}`,
       });
       setSessionScore((s) => s + gained);
       setCorrectCount((c) => c + 1);
-      onCorrectScore(gained);
-
-      nextTimerRef.current = setTimeout(() => {
-        const nextIdx = questionIndex + 1;
-        if (nextIdx >= questions.length) {
-          setIsFinished(true);
-        } else {
-          setQuestionIndex(nextIdx);
-        }
-      }, 1450);
+      onCorrectScore?.(gained);
+      scheduleAdvanceAfterAnswer(1450);
     } else {
       playSfx('wrong');
       setListenFeedback({
         correct: false,
-        message: `Chưa đúng rồi, đáp án là ${listenTarget.hanzi} (${listenTarget.meaning})`,
+        message: `Chưa đúng rồi, đáp án là ${targetHanzi}${targetPinyin ? ` (${targetPinyin} — ${targetMeaning})` : ` (${targetMeaning})`}`,
       });
-      onWrongStreakReset();
+      onWrongStreakReset?.();
+      scheduleAdvanceAfterAnswer(1700);
     }
   };
 
@@ -209,7 +239,7 @@ export default function ListenChooseGame({
       <div className="flex flex-col items-center gap-3">
         <button
           type="button"
-          onClick={() => speakChinese(listenTarget.hanzi)}
+          onClick={() => targetHanzi && speakChinese(targetHanzi)}
           className="w-24 h-24 rounded-full bg-linear-to-tr from-indigo-500 to-sky-400 text-white flex items-center justify-center shadow-lg hover:scale-105 transition cursor-pointer"
           title="Bấm để nghe lại"
         >
@@ -218,8 +248,10 @@ export default function ListenChooseGame({
         <p className="text-sm text-slate-500">Bấm vào loa để nghe lại phát âm tiếng Trung</p>
         {showTextInListen && (
           <div className="px-4 py-2 rounded-2xl bg-indigo-50 text-indigo-900 font-bold text-xl">
-            {listenTarget.hanzi}{' '}
-            <span className="text-sm font-normal text-sky-600 ml-2">({listenTarget.pinyin})</span>
+            {targetHanzi}
+            {targetPinyin && (
+              <span className="text-sm font-normal text-sky-600 ml-2">({targetPinyin})</span>
+            )}
           </div>
         )}
       </div>
@@ -229,14 +261,12 @@ export default function ListenChooseGame({
           <button
             key={opt.id}
             type="button"
+            disabled={Boolean(listenFeedback)}
             onClick={() => handleChooseListenOption(opt)}
-            className="p-5 rounded-2xl border-2 border-slate-100 hover:border-indigo-400 bg-slate-50/70 hover:bg-indigo-50/50 transition flex items-center gap-4 text-left cursor-pointer"
+            className="p-5 rounded-2xl border-2 border-slate-100 hover:border-indigo-400 bg-slate-50/70 hover:bg-indigo-50/50 transition flex items-center gap-4 text-left cursor-pointer disabled:cursor-default"
           >
             <span className="text-4xl">{opt.emoji}</span>
-            <div>
-              <div className="font-bold text-lg text-slate-800">{opt.meaning}</div>
-              <div className="text-xs text-slate-500">{opt.category}</div>
-            </div>
+            <div className="font-bold text-lg text-slate-800">{toReadableText(opt.meaning)}</div>
           </button>
         ))}
       </div>
