@@ -71,7 +71,7 @@ export default function ConveyorExpressGame({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [beltItems, setBeltItems] = useState([]);
   const [statusMessage, setStatusMessage] = useState('');
-  const [hidePinyin, setHidePinyin] = useState(false);
+  const [hidePinyin, setHidePinyin] = useState(true);
   const [speedKey, setSpeedKey] = useState('slow'); // Mặc định chạy chậm cho dễ thao tác
   const [correctCount, setCorrectCount] = useState(0);
   const [sessionScore, setSessionScore] = useState(0);

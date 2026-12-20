@@ -1073,7 +1073,7 @@ export default function RadicalRadarGame({
         </div>
       )}
 
-      <div className="rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white p-6 flex flex-col items-center text-center space-y-2 shadow-xs">
+      <div className="rounded-3xl bg-linear-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white p-6 flex flex-col items-center text-center space-y-2 shadow-xs">
         <div className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
           Chủ đề: {question?.category}
         </div>

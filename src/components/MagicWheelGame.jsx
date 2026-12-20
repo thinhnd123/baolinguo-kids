@@ -188,7 +188,7 @@ export default function MagicWheelGame({
   const [lockedSolveContestants, setLockedSolveContestants] = useState([]);
   const [wheelRotation, setWheelRotation] = useState(0);
   const [spinOutcome, setSpinOutcome] = useState(null);
-  const [hidePinyin, setHidePinyin] = useState(false);
+  const [hidePinyin, setHidePinyin] = useState(true);
   const [timeLeft, setTimeLeft] = useState(TURN_SECONDS);
   const [bannerText, setBannerText] = useState('');
   const [bannerType, setBannerType] = useState('neutral');

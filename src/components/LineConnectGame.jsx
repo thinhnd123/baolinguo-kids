@@ -67,7 +67,7 @@ export default function LineConnectGame({
   const [selectedRightId, setSelectedRightId] = useState(null);
   const [matchedIds, setMatchedIds] = useState([]);
   const [mismatchPair, setMismatchPair] = useState(null); // { leftId, rightId }
-  const [hidePinyin, setHidePinyin] = useState(false);
+  const [hidePinyin, setHidePinyin] = useState(true);
   const [statusMessage, setStatusMessage] = useState('');
   const [statusType, setStatusType] = useState('neutral'); // 'neutral' | 'success' | 'error'
   const [correctCount, setCorrectCount] = useState(0);

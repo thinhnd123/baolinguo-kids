@@ -225,7 +225,7 @@ export default function FillBlankSentenceGame({
   const [selectedChoice, setSelectedChoice] = useState(null);
   const [wrongChoices, setWrongChoices] = useState([]);
   const [isSolved, setIsSolved] = useState(false);
-  const [hidePinyin, setHidePinyin] = useState(false);
+  const [hidePinyin, setHidePinyin] = useState(true);
   const [statusMessage, setStatusMessage] = useState('');
   const [statusType, setStatusType] = useState('neutral');
   const [correctCount, setCorrectCount] = useState(0);

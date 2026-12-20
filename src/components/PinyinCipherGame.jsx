@@ -693,7 +693,7 @@ export default function PinyinCipherGame({
         </div>
       )}
 
-      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 flex flex-col items-center text-center space-y-2">
+      <div className="rounded-3xl bg-linear-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 flex flex-col items-center text-center space-y-2">
         <div className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
           {question?.category} • {question?.syllableTypeLabel}
         </div>

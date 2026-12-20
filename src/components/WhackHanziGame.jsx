@@ -78,7 +78,7 @@ export default function WhackHanziGame({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [activeMoles, setActiveMoles] = useState({}); // { [holeIndex]: { token, hanzi, pinyin, isTarget, status: 'up' | 'hit' | 'miss' } }
   const [statusMessage, setStatusMessage] = useState('');
-  const [hidePinyin, setHidePinyin] = useState(false);
+  const [hidePinyin, setHidePinyin] = useState(true);
   const [correctCount, setCorrectCount] = useState(0);
   const [sessionScore, setSessionScore] = useState(0);
   const [hitStreak, setHitStreak] = useState(0);

@@ -597,7 +597,7 @@ export default function PictureGuessGame({
         </div>
       )}
 
-      <div className="rounded-3xl bg-gradient-to-br from-indigo-50 via-amber-50/60 to-sky-50 border border-indigo-100 p-6 flex flex-col items-center text-center space-y-2">
+      <div className="rounded-3xl bg-linear-to-br from-indigo-50 via-amber-50/60 to-sky-50 border border-indigo-100 p-6 flex flex-col items-center text-center space-y-2">
         <div className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
           Chủ đề: {question?.category}
         </div>

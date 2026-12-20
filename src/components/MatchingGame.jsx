@@ -33,7 +33,7 @@ export default function MatchingGame({
   const [matchedVocabIds, setMatchedVocabIds] = useState([]);
   const [wrongPairIds, setWrongPairIds] = useState([]);
   const [peekingAll, setPeekingAll] = useState(false);
-  const [hidePinyin, setHidePinyin] = useState(false);
+  const [hidePinyin, setHidePinyin] = useState(true);
   const [moves, setMoves] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
   const [sessionScore, setSessionScore] = useState(0);

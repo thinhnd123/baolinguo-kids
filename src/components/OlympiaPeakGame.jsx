@@ -23,6 +23,11 @@ import { INITIAL_VOCAB } from '../data/vocabData';
 import { INITIAL_SENTENCES } from '../data/sentenceData';
 import { fireCelebration, shuffleArray } from '../utils/gameHelpers';
 import { playSfx, speakChinese } from '../utils/soundEffects';
+import {
+  toReadableText,
+  buildPinyinLookup,
+  autoDetectHanziPinyin,
+} from '../utils/pinyinLookup';
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D'];
 
@@ -47,49 +52,17 @@ const PACKAGES = [
   },
 ];
 
-function toReadableText(value) {
-  if (value === null || value === undefined || typeof value === 'boolean') {
-    return '';
-  }
-  if (typeof value === 'string' || typeof value === 'number') {
-    return String(value).trim();
-  }
-  if (Array.isArray(value)) {
-    return value
-      .map((item) => toReadableText(item))
-      .filter(Boolean)
-      .join('');
-  }
-  if (typeof value === 'object') {
-    const candidateKeys = [
-      'hanzi',
-      'chinese',
-      'text',
-      'word',
-      'sentence',
-      'label',
-      'value',
-      'meaning',
-      'vietnamese',
-      'translation',
-      'pinyin',
-      'title',
-      'name',
-    ];
-    for (const key of candidateKeys) {
-      if (value[key] !== undefined && value[key] !== null && typeof value[key] !== 'object') {
-        const extracted = String(value[key]).trim();
-        if (extracted) return extracted;
-      }
-    }
-    for (const key of candidateKeys) {
-      if (value[key] !== undefined && value[key] !== null && typeof value[key] === 'object') {
-        const extracted = toReadableText(value[key]);
-        if (extracted) return extracted;
-      }
-    }
-  }
-  return '';
+function sanitizeExplicitPinyin(rawPinyin) {
+  const cleaned = toReadableText(rawPinyin);
+  if (!cleaned || cleaned.toLowerCase() === 'pinyin') return '';
+  return cleaned;
+}
+
+function resolveHanziPinyin(hanzi, explicitPinyin, pinyinLookup) {
+  const cleanPinyin = sanitizeExplicitPinyin(explicitPinyin);
+  if (cleanPinyin) return cleanPinyin;
+  const cleanHanzi = toReadableText(hanzi);
+  return autoDetectHanziPinyin(cleanHanzi, pinyinLookup);
 }
 
 function extractSentenceSegments(sentenceItem) {
@@ -129,6 +102,7 @@ function buildOlympiaQuestion({
   allVocab,
   sentenceList,
   usedKeys,
+  pinyinLookup,
 }) {
   const activeVocab =
     Array.isArray(vocabPool) && vocabPool.length > 0
@@ -180,10 +154,10 @@ function buildOlympiaQuestion({
       const meaning =
         toReadableText(chosen.meaning ?? chosen.vietnamese ?? chosen.translation) ||
         'Hoàn thành câu tiếng Trung sau';
-      const pinyin = toReadableText(chosen.pinyin);
       const fullChinese =
         toReadableText(chosen.hanzi ?? chosen.chinese ?? chosen.sentence) ||
         segments.join('');
+      const pinyin = resolveHanziPinyin(fullChinese, chosen.pinyin, pinyinLookup);
 
       const distractors = [];
       const seenOpt = new Set([answerHanzi.toLowerCase()]);
@@ -194,7 +168,7 @@ function buildOlympiaQuestion({
           seenOpt.add(hz.toLowerCase());
           distractors.push({
             mainText: hz,
-            subText: toReadableText(v?.pinyin),
+            subText: resolveHanziPinyin(hz, v?.pinyin, pinyinLookup),
           });
           if (distractors.length >= 3) break;
         }
@@ -203,11 +177,16 @@ function buildOlympiaQuestion({
       const answerVocab = fullVocab.find(
         (v) => toReadableText(v?.hanzi).toLowerCase() === answerHanzi.toLowerCase()
       );
+      const answerPinyin = resolveHanziPinyin(
+        answerHanzi,
+        answerVocab?.pinyin,
+        pinyinLookup
+      );
 
       const options = shuffleArray([
         {
           mainText: answerHanzi,
-          subText: toReadableText(answerVocab?.pinyin),
+          subText: answerPinyin,
           isCorrect: true,
         },
         ...distractors.map((d) => ({ ...d, isCorrect: false })),
@@ -235,7 +214,7 @@ function buildOlympiaQuestion({
   usedKeys.add(`v:${toReadableText(target.id || target.hanzi)}`);
 
   const targetHanzi = toReadableText(target.hanzi);
-  const targetPinyin = toReadableText(target.pinyin);
+  const targetPinyin = resolveHanziPinyin(targetHanzi, target.pinyin, pinyinLookup);
   const targetMeaning = toReadableText(target.meaning);
   const targetEmoji = toReadableText(target.emoji) || '📌';
 
@@ -272,7 +251,7 @@ function buildOlympiaQuestion({
       promptPinyin: targetPinyin,
       speakText: targetHanzi,
       autoSpeak: true,
-      explanation: `${targetHanzi} (${targetPinyin}) = ${targetMeaning}`,
+      explanation: `${targetHanzi}${targetPinyin ? ` (${targetPinyin})` : ''} = ${targetMeaning}`,
       options,
     };
   }
@@ -286,7 +265,7 @@ function buildOlympiaQuestion({
       seen.add(hz.toLowerCase());
       distractors.push({
         mainText: hz,
-        subText: toReadableText(v?.pinyin),
+        subText: resolveHanziPinyin(hz, v?.pinyin, pinyinLookup),
         isCorrect: false,
       });
       if (distractors.length >= 3) break;
@@ -309,7 +288,7 @@ function buildOlympiaQuestion({
     promptPinyin: '',
     speakText: targetHanzi,
     autoSpeak: false,
-    explanation: `${targetHanzi} (${targetPinyin}) = ${targetMeaning}`,
+    explanation: `${targetHanzi}${targetPinyin ? ` (${targetPinyin})` : ''} = ${targetMeaning}`,
     options,
   };
 }
@@ -340,13 +319,18 @@ export default function OlympiaPeakGame({
   const [currentQuestion, setCurrentQuestion] = useState(null);
   const [eliminatedOptionIndices, setEliminatedOptionIndices] = useState([]);
   const [chosenOptionIdx, setChosenOptionIdx] = useState(null);
-  const [hidePinyin, setHidePinyin] = useState(false);
+  const [hidePinyin, setHidePinyin] = useState(true);
   const [bannerMessage, setBannerMessage] = useState('');
   const [bannerTone, setBannerTone] = useState('neutral'); // 'neutral' | 'success' | 'error' | 'warning'
   const [humanEarnedScore, setHumanEarnedScore] = useState(0);
 
   const usedKeysRef = useRef(new Set());
   const timersRef = useRef([]);
+
+  const pinyinLookup = useMemo(
+    () => buildPinyinLookup({ sentences: sentenceList, vocabPool, allVocab }),
+    [allVocab, sentenceList, vocabPool]
+  );
 
   const totalQuestions = Math.max(
     2,
@@ -468,6 +452,7 @@ export default function OlympiaPeakGame({
         allVocab,
         sentenceList,
         usedKeys: usedKeysRef.current,
+        pinyinLookup,
       });
 
       if (useStar) {
@@ -484,6 +469,7 @@ export default function OlympiaPeakGame({
       setEliminatedOptionIndices([]);
       setChosenOptionIdx(null);
       setStealerIdx(null);
+      setHidePinyin(true);
       setPhase('answering');
 
       const ownerName = contestants[turnIdx]?.name || 'Thí sinh';
@@ -498,7 +484,7 @@ export default function OlympiaPeakGame({
         scheduleTimeout(() => speakChinese(q.speakText), 250);
       }
     },
-    [allVocab, clearAllTimers, contestants, scheduleTimeout, sentenceList, vocabPool]
+    [allVocab, clearAllTimers, contestants, pinyinLookup, scheduleTimeout, sentenceList, vocabPool]
   );
 
   // Tự động điều khiển lượt của Máy (Bot)

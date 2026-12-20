@@ -282,7 +282,7 @@ export default function SpotErrorSentenceGame({
   const [wrongTokenIndices, setWrongTokenIndices] = useState([]);
   const [wrongFixChoices, setWrongFixChoices] = useState([]);
   const [fixedWord, setFixedWord] = useState('');
-  const [hidePinyin, setHidePinyin] = useState(false);
+  const [hidePinyin, setHidePinyin] = useState(true);
   const [statusMessage, setStatusMessage] = useState('');
   const [statusType, setStatusType] = useState('neutral'); // 'neutral' | 'success' | 'error'
   const [correctCount, setCorrectCount] = useState(0);
